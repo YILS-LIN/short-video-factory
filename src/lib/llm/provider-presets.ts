@@ -145,7 +145,7 @@ const commonProviders: readonly ProviderPreset[] = [
     name: 'OpenAI',
     aliases: 'ChatGPT GPT',
     apiUrl: 'https://api.openai.com/v1',
-    modelName: 'gpt-5-mini',
+    modelName: 'gpt-6.1-terra',
     keysUrl: 'https://platform.openai.com/api-keys',
     protocol: 'openai-responses',
   },
