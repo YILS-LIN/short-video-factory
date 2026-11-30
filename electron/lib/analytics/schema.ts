@@ -224,7 +224,7 @@ const allowedValues: Record<string, readonly string[]> = {
     'stepfun', 'qianfan', 'hunyuan', 'huaweicloud', 'mimo', 'longcat', 'spark',
     'openai', 'anthropic', 'gemini', 'xai', 'mistral', 'perplexity', 'siliconflow',
     'modelscope', 'ppio', 'openrouter', 'aihubmix', 'groq', 'together', 'fireworks',
-    'nvidia', 'ollama', 'lmstudio', 'custom',
+    'nvidia', 'ollama', 'lmstudio', 'custom', 'remote_other',
   ],
   link_type: ['registration', 'api_key', 'model_docs'],
   protocol: ['openai-compatible', 'openai-responses', 'anthropic-messages'],

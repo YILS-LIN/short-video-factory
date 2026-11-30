@@ -7,7 +7,7 @@ export interface MetadataCache {
   write(record: MetadataCacheRecord): Promise<void>
 }
 
-export class FileMetadataCache implements MetadataCache {
+export class FileMetadataCache<T extends MetadataCacheRecord = MetadataCacheRecord> implements MetadataCache {
   constructor(private readonly filePath: string) {}
 
   async read(): Promise<unknown | null> {
@@ -19,7 +19,7 @@ export class FileMetadataCache implements MetadataCache {
     }
   }
 
-  async write(record: MetadataCacheRecord): Promise<void> {
+  async write(record: T): Promise<void> {
     const directory = path.dirname(this.filePath)
     const temporaryPath = `${this.filePath}.${process.pid}.${Date.now()}.tmp`
     await mkdir(directory, { recursive: true })

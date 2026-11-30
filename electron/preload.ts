@@ -84,6 +84,8 @@ contextBridge.exposeInMainWorld('electron', {
     ipcRenderer.invoke('analytics-mark-active', durationMs),
   checkForUpdates: () => ipcRenderer.invoke('check-for-updates'),
   getMetadataState: () => ipcRenderer.invoke('metadata-get-state'),
+  getProviderMetadata: (waitForRefresh = false) => ipcRenderer.invoke('provider-metadata-get', waitForRefresh),
+  getProviderIcon: (sha256: string) => ipcRenderer.invoke('provider-metadata-icon', sha256),
   onMetadataStateChanged: (listener: (state: import('./metadata/types').MetadataState) => void) => {
     const handler = (
       _event: Electron.IpcRendererEvent,

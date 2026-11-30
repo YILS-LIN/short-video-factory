@@ -1,6 +1,10 @@
 import { defaultLlmConfig } from './config'
 import type { LlmConfig, LlmProtocol } from './types'
 import shengsuanIcon from '@/assets/providers/shengsuanyun.png'
+import type { ProviderOverride, ProviderIcon } from '~/electron/metadata/provider-schema'
+
+type ProviderFields = Extract<ProviderOverride, { mode: 'override' }>['changes'][number]
+type ModelChange = NonNullable<Extract<ProviderFields, { op: 'patch' }>['fields']['modelChanges']>[number]
 
 export interface ProviderPreset {
   id: string
@@ -8,9 +12,13 @@ export interface ProviderPreset {
   nameZh?: string
   aliases?: string
   iconUrl?: string
+  remoteIcon?: ProviderIcon
   registrationUrl?: string
   descriptionKey?: string
   offer?: { labelKey: string; detailKey: string }
+  localizedDescription?: { zh: string; en: string }
+  localizedOffer?: { zh: string; en: string; detailZh: string; detailEn: string }
+  modelChanges?: readonly ModelChange[]
   apiUrl: string
   modelName: string
   suggestedModels?: readonly string[]
@@ -301,12 +309,91 @@ export function getProviderGroups() {
   }
 }
 
+export function analyticsProviderId(id: string): string {
+  return id === 'custom' || shengsuan.id === id || commonProviders.some(preset => preset.id === id)
+    ? id
+    : 'remote_other'
+}
+
+export function applyModelChanges(
+  models: readonly string[],
+  changes: readonly ModelChange[] = [],
+  includeAdditions = true,
+): string[] {
+  let result = [...models]
+  for (const change of changes) {
+    if (change.op === 'add') {
+      if (includeAdditions) result.push(change.id)
+    } else if (change.op === 'replace') {
+      const replacement = change.with
+      result = result.map(id => id === change.id ? replacement : id)
+    } else {
+      result = result.filter(id => id !== change.id)
+    }
+  }
+  return [...new Set(result)]
+}
+
+export function resolveProviderGroups(config?: ProviderOverride | null): ReturnType<typeof getProviderGroups> {
+  const groups = getProviderGroups()
+  if (config?.mode !== 'override') return groups
+
+  const entries = new Map<string, { group: 'partners' | 'common'; preset: ProviderPreset }>()
+  for (const group of ['partners', 'common'] as const) {
+    for (const preset of groups[group]) entries.set(preset.id, { group, preset })
+  }
+  for (const change of config.changes) {
+    const existing = entries.get(change.id)
+    if (change.op === 'remove') {
+      entries.delete(change.id)
+      continue
+    }
+    if ((change.op === 'add' && existing) || (change.op === 'patch' && !existing)) continue
+    const fields = change.fields
+    const base = existing?.preset
+    const name = fields.name ?? base?.name
+    const apiUrl = fields.apiUrl ?? base?.apiUrl
+    if (!name || !apiUrl) continue
+    const modelChanges = fields.modelChanges ?? []
+    const defaultModel = fields.defaultModel !== undefined ? fields.defaultModel : base?.modelName
+    const optional = (value: string | null | undefined, fallback?: string) =>
+      value === undefined ? fallback : value ?? undefined
+    entries.set(change.id, {
+      group: fields.group ?? existing?.group ?? 'common',
+      preset: {
+        ...base,
+        id: change.id,
+        name,
+        apiUrl,
+        protocol: fields.protocol ?? base?.protocol,
+        nameZh: optional(fields.nameZh, base?.nameZh),
+        aliases: optional(fields.aliases, base?.aliases),
+        registrationUrl: optional(fields.registrationUrl, base?.registrationUrl),
+        keysUrl: optional(fields.keysUrl, base?.keysUrl),
+        modelsUrl: optional(fields.modelsUrl, base?.modelsUrl),
+        iconUrl: fields.icon === null ? undefined : base?.iconUrl,
+        remoteIcon: fields.icon ?? undefined,
+        descriptionKey: fields.description === undefined ? base?.descriptionKey : undefined,
+        localizedDescription: fields.description ?? undefined,
+        offer: fields.offer === undefined ? base?.offer : undefined,
+        localizedOffer: fields.offer ?? undefined,
+        modelName: defaultModel ? applyModelChanges([defaultModel], modelChanges, false)[0] ?? '' : '',
+        suggestedModels: applyModelChanges(fields.recommendedModels ?? base?.suggestedModels ?? [], modelChanges),
+        modelChanges,
+      },
+    })
+  }
+  const resolved: { partners: ProviderPreset[]; common: ProviderPreset[] } = { partners: [], common: [] }
+  for (const { group, preset } of entries.values()) resolved[group].push(preset)
+  return resolved
+}
+
 const normalizeBaseUrl = (url: string | null | undefined) => url?.trim().replace(/\/+$/, '')
 
 export function matchesProvider(config: LlmConfig, preset: ProviderPreset): boolean {
   return (
     config.protocol === (preset.protocol ?? 'openai-compatible') &&
-    normalizeBaseUrl(config.apiUrl) === preset.apiUrl
+      normalizeBaseUrl(config.apiUrl) === normalizeBaseUrl(preset.apiUrl)
   )
 }
 

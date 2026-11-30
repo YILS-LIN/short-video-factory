@@ -4,9 +4,11 @@ import path from 'node:path'
 import { FileMetadataCache } from './cache'
 import { createMetadataClientContext, getMetadataBuildConfig } from './config'
 import { MetadataService } from './service'
+import { ProviderMetadataService } from './provider-service'
 import type { MetadataState } from './types'
 
 let service: MetadataService | null = null
+let providerService: ProviderMetadataService | null = null
 let unsubscribe: (() => void) | null = null
 
 function getService(): MetadataService {
@@ -30,7 +32,18 @@ function getService(): MetadataService {
   )
 
   service = new MetadataService({ config, context, cache })
+  providerService = new ProviderMetadataService(
+    config,
+    context,
+    path.join(app.getPath('userData'), 'provider-metadata', storageId),
+  )
+  void providerService.refresh()
   return service
+}
+
+export function getProviderMetadataService(): ProviderMetadataService {
+  getService()
+  return providerService!
 }
 
 export function initializeMetadataService(): void {

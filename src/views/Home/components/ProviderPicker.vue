@@ -36,12 +36,12 @@
             @click="emit('select', item.id)"
           >
             <span class="provider-brand">
-              <img v-if="item.iconUrl" :src="item.iconUrl" alt="" width="28" height="28" />
+              <ProviderIcon v-if="item.iconUrl || item.remoteIcon" :fallback="item.iconUrl" :hash="item.remoteIcon" />
               <span>
                  <span class="provider-name">
                    <span>{{ item.title }}</span>
-                   <span v-if="item.offer" class="provider-offer" :title="t(item.offer.detailKey)">
-                     {{ t(item.offer.labelKey) }}
+                  <span v-if="item.offer" class="provider-offer" :title="item.offer.detail">
+                    {{ item.offer.label }}
                    </span>
                  </span>
                 <small v-if="item.description" class="provider-description">
@@ -61,6 +61,7 @@
 import { computed, onMounted, ref, watch } from 'vue'
 import { useTranslation } from 'i18next-vue'
 import type { ProviderPreset } from '@/lib/llm/provider-presets'
+import ProviderIcon from './ProviderIcon.vue'
 
 const props = defineProps<{
   groups: { partners: readonly ProviderPreset[]; common: readonly ProviderPreset[] }
@@ -90,8 +91,13 @@ const groups = computed(() => {
     id: preset.id,
     title: (preferChinese && preset.nameZh) || preset.name,
     iconUrl: preset.iconUrl,
-    description: preset.descriptionKey ? t(preset.descriptionKey) : undefined,
-    offer: preset.offer,
+    remoteIcon: preset.remoteIcon?.sha256,
+    description: preset.localizedDescription?.[preferChinese ? 'zh' : 'en'] ??
+      (preset.descriptionKey ? t(preset.descriptionKey) : undefined),
+    offer: preset.localizedOffer ? {
+      label: preset.localizedOffer[preferChinese ? 'zh' : 'en'],
+      detail: preset.localizedOffer[preferChinese ? 'detailZh' : 'detailEn'],
+    } : preset.offer ? { label: t(preset.offer.labelKey), detail: t(preset.offer.detailKey) } : undefined,
     searchText: [preset.id, preset.name, preset.nameZh, preset.aliases].join(' '),
   })
   const custom = t('features.llm.config.customProvider')
@@ -114,6 +120,7 @@ const groups = computed(() => {
           title: custom,
           searchText: custom,
           iconUrl: undefined,
+          remoteIcon: undefined,
           description: undefined,
           offer: undefined,
         },
@@ -236,11 +243,6 @@ const visibleGroups = computed(() => {
   align-items: center;
   gap: 10px;
   min-width: 0;
-}
-.provider-brand img {
-  flex: none;
-  object-fit: contain;
-  border-radius: 5px;
 }
 .provider-description {
   display: block;

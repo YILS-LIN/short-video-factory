@@ -8,17 +8,19 @@ export interface ManifestVerificationOptions {
   expectedChannel: string
 }
 
-export function verifyManifest(
+export function verifyMetadataEnvelope(
   value: unknown,
-  options: ManifestVerificationOptions,
-): ManifestPayload {
+  publicKeys: Record<string, string>,
+): unknown {
   const envelopeResult = ManifestEnvelopeSchema.safeParse(value)
   if (!envelopeResult.success) {
     throw new Error('Metadata API returned an invalid Manifest envelope.')
   }
 
   const { payload, signature } = envelopeResult.data
-  const publicKeyPem = options.publicKeys[signature.keyId]
+  const publicKeyPem = Object.prototype.hasOwnProperty.call(publicKeys, signature.keyId)
+    ? publicKeys[signature.keyId]
+    : undefined
   if (!publicKeyPem) {
     throw new Error(`Manifest signing key '${signature.keyId}' is not trusted by this build.`)
   }
@@ -43,7 +45,14 @@ export function verifyManifest(
     Buffer.from(signature.value, 'base64url'),
   )
   if (!validSignature) throw new Error('Manifest signature verification failed.')
+  return payload
+}
 
+export function verifyManifest(
+  value: unknown,
+  options: ManifestVerificationOptions,
+): ManifestPayload {
+  const payload = verifyMetadataEnvelope(value, options.publicKeys)
   const payloadResult = ManifestPayloadSchema.safeParse(payload)
   if (!payloadResult.success) {
     throw new Error('Metadata API returned a Manifest with an unsupported or invalid schema.')

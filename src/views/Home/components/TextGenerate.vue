@@ -210,6 +210,9 @@
                                 clearable
                                 @click:append-inner="showApiKey = !showApiKey"
                               />
+                              <p v-if="selectedProvider && !editingProviderId" class="text-caption">
+                                {{ t('features.llm.config.requestUrl') }}: {{ requestUrlHint }}
+                              </p>
                                <div
                                  v-if="selectedProvider?.registrationUrl || selectedProvider?.keysUrl"
                                  class="flex flex-wrap gap-1"
@@ -747,7 +750,15 @@ import {
 import { generateCopywriting } from '@/lib/llm/generate'
 import { generateDiverseCopywriting, type GenerationPhase } from '@/lib/llm/generate-diverse'
 import { builtinSystemPrompt } from '@/lib/llm/prompts'
-import { applyProviderPreset, getProviderGroups, matchesProvider } from '@/lib/llm/provider-presets'
+import {
+  applyModelChanges,
+  analyticsProviderId,
+  applyProviderPreset,
+  getProviderGroups,
+  matchesProvider,
+  resolveProviderGroups,
+  type ProviderPreset,
+} from '@/lib/llm/provider-presets'
 import {
   LEGACY_PROVIDER_ID,
   normalizeModelIds,
@@ -845,8 +856,20 @@ const requestUrlHint = computed(() => getRequestUrlHint(normalizedConfig.value))
 const requestUrlIssue = computed(() =>
   normalizedConfig.value.apiUrl ? getRequestUrlIssue(normalizedConfig.value) : undefined,
 )
-const providerGroups = getProviderGroups()
-const availableProviders = [...providerGroups.partners, ...providerGroups.common]
+const providerGroups = ref(getProviderGroups())
+let nextProviderGroups = getProviderGroups()
+const pinnedProvider = ref<ProviderPreset>()
+const loadProviderGroups = (waitForRefresh = false) => {
+  void window.electron?.getProviderMetadata?.(waitForRefresh).then((overrides) => {
+    nextProviderGroups = resolveProviderGroups(overrides)
+  }).catch(() => {})
+}
+loadProviderGroups()
+loadProviderGroups(true)
+const availableProviders = computed(() => [
+  ...providerGroups.value.partners,
+  ...providerGroups.value.common,
+])
 const selectedProfile = computed(() =>
   appStore.providerProfiles.find(({ id }) => id === selectedProfileId.value),
 )
@@ -867,7 +890,7 @@ const applySelectedProfile = () => {
   handleCloseDialog()
 }
 const defaultProfileName = (value: LlmConfig, id?: string | null) => {
-  const preset = availableProviders.find((entry) => matchesProvider(value, entry))
+  const preset = availableProviders.value.find((entry) => matchesProvider(value, entry))
   if (preset) {
     const preferChinese = (i18next?.resolvedLanguage ?? 'zh-CN').startsWith('zh')
     return (preferChinese && preset.nameZh) || preset.name
@@ -890,9 +913,12 @@ const editorTitle = computed(() => {
     },
   )
 })
-const selectedProvider = computed(() =>
-  availableProviders.find((preset) => matchesProvider(config.value, preset)),
-)
+const selectedProvider = computed(() => {
+  if (pinnedProvider.value) {
+    return matchesProvider(config.value, pinnedProvider.value) ? pinnedProvider.value : undefined
+  }
+  return availableProviders.value.find((preset) => matchesProvider(config.value, preset))
+})
 const isShengsuanProvider = computed(() => selectedProvider.value?.id === 'shengsuanyun')
 const isOfficialFreeModel = (model: string) =>
   selectedProvider.value?.id === 'zhipu' &&
@@ -901,7 +927,7 @@ const availableModels = computed(() =>
   normalizeModelIds([
     selectedProvider.value?.modelName,
     ...(selectedProvider.value?.suggestedModels ?? []),
-    ...catalogModels.value,
+    ...applyModelChanges(catalogModels.value, selectedProvider.value?.modelChanges, false),
   ]).filter((model) => !draftModels.value.includes(model)),
 )
 const addModel = (model: string | null) => {
@@ -956,6 +982,7 @@ watch(
 const editProvider = (id: string) => {
   const profile = appStore.providerProfiles.find((entry) => entry.id === id)
   if (!profile) return
+  pinnedProvider.value = undefined
   cancelTestConnection()
   selectedProfileId.value = id
   editingProviderId.value = profile.id
@@ -1043,14 +1070,17 @@ const moveProviderWithKeyboard = async (id: string, offset: -1 | 1) => {
 }
 const openProviderPicker = () => {
   trackAnalytics('provider_picker_opened')
+  providerGroups.value = nextProviderGroups
+  loadProviderGroups(true)
   providerQuery.value = ''
   providerScrollTop.value = 0
   providerPage.value = 'choose'
 }
 const selectProvider = (id: string) => {
-  const preset = availableProviders.find((provider) => provider.id === id)
+  const preset = availableProviders.value.find((provider) => provider.id === id)
   if (!preset && id !== 'custom') return
-  trackAnalytics('provider_selected', { provider_id: id })
+  trackAnalytics('provider_selected', { provider_id: analyticsProviderId(id) })
+  pinnedProvider.value = preset
   editingProviderId.value = null
   config.value = applyProviderPreset(defaultLlmConfig(), preset)
   profileName.value = preset ? defaultProfileName(config.value) : ''
@@ -1062,6 +1092,7 @@ const selectProvider = (id: string) => {
   providerPage.value = 'editor'
 }
 const returnToProviders = () => {
+  pinnedProvider.value = undefined
   cancelTestConnection()
   clearCatalog()
   testResult.value = undefined
@@ -1080,7 +1111,7 @@ const backToProviderPicker = () => {
 const openProviderLink = (url: string, linkType: ProviderLinkType) => {
   const provider = selectedProvider.value
   if (provider) {
-    trackAnalytics('provider_link_clicked', { provider_id: provider.id, link_type: linkType })
+    trackAnalytics('provider_link_clicked', { provider_id: analyticsProviderId(provider.id), link_type: linkType })
   }
   void window.electron.openExternal({ url }).catch((error) => {
     console.error('Failed to open external link:', error)
@@ -1348,6 +1379,7 @@ const clearOutputText = () => {
 }
 
 const resetConfigDialog = () => {
+  pinnedProvider.value = undefined
   clearProviderDrag()
   shouldFocusCustomPrompt = false
   selectedProfileId.value = appStore.activeProviderId

@@ -25,7 +25,7 @@ import { AppLogLevel, writeRendererLog } from './logger'
 import { logGeneration, redactDiagnosticText } from '../src/lib/generation-diagnostics'
 import { checkForUpdates } from './updater'
 import { setupEffectRendererFrameWriter } from './effect-engine/export-task-manager'
-import { getMetadataState } from './metadata/runtime'
+import { getMetadataState, getProviderMetadataService } from './metadata/runtime'
 import { validateExternalHttpsUrl } from './lib/external-url'
 import { openDirectory } from './lib/open-directory'
 import { registerLlmProxyIpc } from './llm-proxy'
@@ -242,7 +242,7 @@ export default function initIPC() {
     return shell.openExternal(validateExternalHttpsUrl(params?.url))
   })
 
-  ipcMain.handle('metadata-get-state', (event) => {
+  const assertMetadataSender = (event: Electron.IpcMainInvokeEvent) => {
     const frame = event.senderFrame
     if (!frame || frame !== event.sender.mainFrame) {
       throw new Error('Metadata state is only available to the main application frame.')
@@ -254,7 +254,19 @@ export default function initIPC() {
     } else if (frameUrl.protocol !== 'file:') {
       throw new Error('Untrusted metadata IPC sender.')
     }
+  }
+  ipcMain.handle('metadata-get-state', (event) => {
+    assertMetadataSender(event)
     return getMetadataState()
+  })
+  ipcMain.handle('provider-metadata-get', (event, waitForRefresh: unknown) => {
+    assertMetadataSender(event)
+    return getProviderMetadataService().getCatalog(waitForRefresh === true)
+  })
+  ipcMain.handle('provider-metadata-icon', (event, sha256: unknown) => {
+    assertMetadataSender(event)
+    if (typeof sha256 !== 'string' || !/^[a-f0-9]{64}$/.test(sha256)) return undefined
+    return getProviderMetadataService().getIcon(sha256)
   })
 
   ipcMain.handle('export-diagnostics', (event) => {

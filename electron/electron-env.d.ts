@@ -79,6 +79,8 @@ interface Window {
     analyticsMarkActive: (durationMs: number) => Promise<void>
     checkForUpdates: () => Promise<import('./updater').UpdateCheckResult>
     getMetadataState: () => Promise<import('./metadata/types').MetadataState>
+    getProviderMetadata: (waitForRefresh?: boolean) => Promise<import('./metadata/provider-schema').ProviderOverride | null>
+    getProviderIcon: (sha256: string) => Promise<string | undefined>
     onMetadataStateChanged: (
       listener: (state: import('./metadata/types').MetadataState) => void,
     ) => () => void

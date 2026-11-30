@@ -447,6 +447,48 @@ describe('TextGenerate configuration and request lifecycle', () => {
     }
   })
 
+  it('applies a verified provider overlay on the next picker visit without rewriting saved profiles', async () => {
+    const pending = createDeferred<import('../../electron/metadata/provider-schema').ProviderOverride>()
+    const getProviderMetadata = vi.fn((refresh?: boolean) =>
+      refresh ? pending.promise : Promise.resolve(null),
+    )
+    vi.stubGlobal('electron', { getProviderMetadata })
+    const original = { ...validConfig(), apiUrl: 'https://api.deepseek.com', modelName: 'saved-model' }
+    const { wrapper, storeState, findDialogButton, openProviderPicker } = createHost(original)
+    try {
+      findDialogButton('common.buttons.config')!.click()
+      await flushPromises()
+      const first = await openProviderPicker()
+      expect(first.textContent).toContain('胜算云')
+
+      pending.resolve({ mode: 'override', versionRange: '*', changes: [
+        { op: 'remove', id: 'shengsuanyun' },
+        { op: 'patch', id: 'deepseek', fields: {
+          apiUrl: 'https://replacement.example.com/v1/',
+          modelChanges: [{ op: 'replace', id: 'deepseek-v4-flash', with: 'new-default' }],
+        } },
+      ] })
+      await flushPromises()
+      expect(first.textContent).toContain('胜算云')
+      findDialogButton('common.buttons.cancel')!.click()
+      await flushPromises()
+
+      const reopened = await openProviderPicker()
+      expect(reopened.textContent).not.toContain('胜算云')
+      const deepseek = [...reopened.querySelectorAll('button')].find(button => button.textContent?.includes('深度求索'))!
+      deepseek.click()
+      await flushPromises()
+      expect(document.body.textContent).toContain('new-default')
+      expect(document.body.textContent).toContain('https://replacement.example.com/v1/chat/completions')
+      expect(storeState.llmConfig).toEqual(original)
+      expect(storeState.providerProfiles[0]?.config).toEqual(original)
+    } finally {
+      wrapper.unmount()
+      vi.unstubAllGlobals()
+      document.body.innerHTML = ''
+    }
+  })
+
   it('lists the partner first by default and uses only the new key for testing and generation', async () => {
     const original = validConfig()
     original.customHeaders = [{ name: 'X-Provider-Token', value: 'old-secret' }]
