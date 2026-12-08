@@ -161,3 +161,32 @@ describe('TtsControl synthesis cancellation bridge', () => {
     }
   })
 })
+
+describe('TtsControl refresh on proxy changes', () => {
+  it('ignores a stale startup failure after loading voices through the new proxy', async () => {
+    const initial = createDeferred<(typeof voice)[]>()
+    const replacement = { ...voice, Name: 'Microsoft New Voice' }
+    const getVoices = vi
+      .fn(() => Promise.resolve([replacement]))
+      .mockReturnValueOnce(initial.promise)
+    Object.defineProperty(window, 'electron', {
+      configurable: true,
+      value: { edgeTtsGetVoiceList: getVoices },
+    })
+    const { wrapper } = createHost()
+
+    try {
+      expect(getVoices).toHaveBeenCalledTimes(1)
+      window.dispatchEvent(new Event('proxy-settings-changed'))
+      await flushPromises()
+      initial.reject(new Error('Direct route was unavailable'))
+      await flushPromises()
+      expect(getVoices).toHaveBeenCalledTimes(2)
+      expect(mocks.appStore.originalVoicesList).toEqual([replacement])
+      expect(mocks.toast.error).not.toHaveBeenCalled()
+    } finally {
+      wrapper.unmount()
+      document.body.innerHTML = ''
+    }
+  })
+})

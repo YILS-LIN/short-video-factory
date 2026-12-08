@@ -1,3 +1,4 @@
+import { discoverProviderModels } from '../../src/lib/llm/model-discovery'
 import { generateCopywriting } from '../../src/lib/llm/generate'
 import type { LlmConfig, LlmProtocol } from '../../src/lib/llm/types'
 
@@ -44,6 +45,20 @@ const run = async () => {
   const params = new URL(window.location.href).searchParams
   const baseUrl = params.get('baseUrl')
   if (!baseUrl) throw new Error('The local mock base URL was not provided')
+
+  const models = await discoverProviderModels(
+    createConfig(baseUrl, 'openai-compatible'),
+    new AbortController().signal,
+  )
+  if (models.join(',') !== 'electron-test-model')
+    throw new Error('Unexpected main-process model catalog')
+
+  const proxiedModels = await discoverProviderModels(
+    createConfig('http://svf-llm-fixture.test/v1', 'openai-compatible'),
+    new AbortController().signal,
+  )
+  if (proxiedModels.join(',') !== 'electron-test-model')
+    throw new Error('Unexpected model catalog through the configured proxy')
 
   const directAbortController = new AbortController()
   const directResponse = await fetch(`${baseUrl}/cancel/direct`, {
@@ -124,6 +139,8 @@ const run = async () => {
     details: {
       electronVersion: window.llmElectronHarness.electronVersion,
       protocols: results,
+      models,
+      proxiedModels,
       cancellation: cancelResult.status,
       timeout: timeoutError,
       handledAbortRejections,

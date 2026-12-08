@@ -1,5 +1,7 @@
 import { generateSecMsGecV2 } from './edge-tts-gec'
 import axios from 'axios'
+import type { Agent } from 'node:http'
+import type { ProxyAgentResolver } from './proxy-settings'
 import WebSocket from 'ws'
 import { writeFileSync } from 'node:fs'
 import { stringifySync as subtitleStringifySync, type NodeList as SubtitleNodeList } from 'subtitle'
@@ -513,11 +515,23 @@ class SynthesisResultImpl implements SynthesisResult {
 export class EdgeTTS {
   private synthesisQueue: Promise<void> = Promise.resolve()
 
-  async getVoices(): Promise<EdgeTTSVoice[]> {
+  constructor(private readonly resolveProxyAgent?: ProxyAgentResolver) {}
+
+  async getVoices(signal?: AbortSignal): Promise<EdgeTTSVoice[]> {
+    const agent = await this.resolveProxyAgent?.(Constants.VOICES_URL, signal)
     const response = await axios.get(
       `${VOICE_LIST_URL}&Sec-MS-GEC=${DRM.generateSecMsGec()}&Sec-MS-GEC-Version=${SEC_MS_GEC_VERSION}`,
       {
         headers: VOICE_HEADERS,
+        ...(this.resolveProxyAgent
+          ? {
+              proxy: false as const,
+              httpsAgent: agent ?? false,
+              timeout: 12000,
+              maxRedirects: 0,
+              signal,
+            }
+          : {}),
       },
     )
     const voices: EdgeTTSVoice[] = response.data
@@ -576,9 +590,10 @@ export class EdgeTTS {
     abortSignal?: AbortSignal,
   ): Promise<SynthesisResult> {
     if (abortSignal?.aborted) throw createAbortError()
+    const agent = await this.resolveProxyAgent?.(Constants.WSS_URL, abortSignal)
     return this.enqueue(() => {
       if (abortSignal?.aborted) throw createAbortError()
-      return this.synthesizeQueued(text, voice, options, abortSignal)
+      return this.synthesizeQueued(text, voice, options, abortSignal, agent)
     })
   }
 
@@ -597,6 +612,7 @@ export class EdgeTTS {
     voice: string,
     options: SynthesisOptions,
     abortSignal?: AbortSignal,
+    agent?: Agent,
   ): Promise<SynthesisResult> {
     if (abortSignal?.aborted) throw createAbortError()
     const cleanedText = removeIncompatibleCharacters(text).trim()
@@ -615,6 +631,7 @@ export class EdgeTTS {
         options,
         { chunkIndex: index + 1, chunkCount: textChunks.length },
         abortSignal,
+        agent,
       )
       const audioData = result.getBuffer()
       if (audioData.length > 0) {
@@ -638,11 +655,12 @@ export class EdgeTTS {
     options: SynthesisOptions,
     chunk: Pick<EdgeTTSDiagnostics, 'chunkIndex' | 'chunkCount'>,
     abortSignal?: AbortSignal,
+    agent?: Agent,
   ): Promise<SynthesisResult> {
     let lastError: unknown
     for (let attempt = 1; attempt <= MAX_RETRIES + 1; attempt++) {
       try {
-        return await this.synthesizeSingle(text, voice, options, attempt, chunk, abortSignal)
+        return await this.synthesizeSingle(text, voice, options, attempt, chunk, abortSignal, agent)
       } catch (error) {
         lastError = error
         if (abortSignal?.aborted || (error as { name?: string })?.name === 'AbortError') {
@@ -674,6 +692,7 @@ export class EdgeTTS {
     attempt: number,
     chunk: Pick<EdgeTTSDiagnostics, 'chunkIndex' | 'chunkCount'>,
     abortSignal?: AbortSignal,
+    agent?: Agent,
   ): Promise<SynthesisResult> {
     if (abortSignal?.aborted) throw createAbortError()
     // Validate local SSML inputs before opening a network connection.
@@ -709,6 +728,7 @@ export class EdgeTTS {
         {
           headers: WSS_HEADERS,
           handshakeTimeout: WEBSOCKET_HANDSHAKE_TIMEOUT_MS,
+          ...(this.resolveProxyAgent ? { agent: agent ?? false } : {}),
         },
       )
 

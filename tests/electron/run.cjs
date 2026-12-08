@@ -1,14 +1,11 @@
 const { spawn } = require('node:child_process')
 const fs = require('node:fs/promises')
 const path = require('node:path')
+const os = require('node:os')
 const { pathToFileURL } = require('node:url')
 
 const projectRoot = path.resolve(__dirname, '../..')
-const tempRoot = path.join(
-  process.env.LOCALAPPDATA || path.join(process.env.USERPROFILE, 'AppData', 'Local'),
-  'Temp',
-  'opencode',
-)
+const tempRoot = path.join(os.tmpdir(), 'short-video-factory-tests')
 
 const copyHarnessFiles = async (appDirectory) => {
   for (const fileName of ['main.cjs', 'preload.cjs', 'index.html']) {
@@ -47,6 +44,31 @@ const buildRenderer = async (bundleDirectory) => {
   })
 }
 
+const buildNetworkMain = async (appDirectory) => {
+  const { build } = await import(
+    pathToFileURL(path.join(projectRoot, 'node_modules', 'vite', 'dist', 'node', 'index.js')).href
+  )
+  await build({
+    configFile: false,
+    logLevel: 'warn',
+    root: projectRoot,
+    build: {
+      target: 'node16',
+      emptyOutDir: false,
+      minify: false,
+      outDir: appDirectory,
+      rollupOptions: {
+        input: path.join(__dirname, 'network.ts'),
+        external: ['electron', /^node:/],
+        output: { entryFileNames: 'llm-proxy.cjs', format: 'cjs' },
+        preserveEntrySignatures: 'strict',
+      },
+      ssr: true,
+    },
+    ssr: { noExternal: true },
+  })
+}
+
 const launchElectron = (appDirectory) =>
   new Promise((resolve, reject) => {
     const electronPath = require('electron')
@@ -76,6 +98,7 @@ async function main() {
   try {
     await copyHarnessFiles(appDirectory)
     await buildRenderer(path.join(appDirectory, 'bundle'))
+    await buildNetworkMain(appDirectory)
     await launchElectron(appDirectory)
     succeeded = true
   } finally {

@@ -1,5 +1,6 @@
 import { app, BrowserWindow } from 'electron'
 import axios from 'axios'
+import { describeProxyFailure } from './lib/proxy-settings'
 import { compare, satisfies, valid } from 'semver'
 import { fetchGitHubRelease, type GitHubRelease } from './github-releases'
 import { getMetadataState, refreshMetadata } from './metadata/runtime'
@@ -287,6 +288,8 @@ function hasCompatibleAsset(
 }
 
 function getErrorMessage(error: unknown): string {
+  const proxyMessage = describeProxyFailure(error)
+  if (proxyMessage) return proxyMessage
   if (axios.isAxiosError(error)) {
     if (error.response) return `HTTP ${error.response.status}`
     if (error.code === 'ECONNABORTED' || error.code === 'ETIMEDOUT') return 'Request timed out.'

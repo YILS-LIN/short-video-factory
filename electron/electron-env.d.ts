@@ -51,6 +51,13 @@ interface Window {
     listFilesFromFolder: (
       params: import('./types').ListFilesFromFolderParams,
     ) => Promise<import('./types').ListFilesFromFolderRecord[]>
+    getProxySettings: () => Promise<import('./proxy-types').ProxySettings>
+    setProxySettings: (
+      input: import('./proxy-types').ProxySettingsInput,
+    ) => Promise<import('./proxy-types').ProxyActionResult>
+    testProxySettings: (
+      input: import('./proxy-types').ProxySettingsInput,
+    ) => Promise<import('./proxy-types').ProxyActionResult>
     edgeTtsGetVoiceList: () => Promise<import('./lib/edge-tts').EdgeTTSVoice[]>
     edgeTtsSynthesizeToBase64: (
       params: import('./tts/types').EdgeTtsSynthesizeCommonParams,

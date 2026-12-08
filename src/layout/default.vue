@@ -60,6 +60,7 @@
           </v-list>
         </v-menu>
       </div>
+      <NetworkProxyControl />
       <template v-if="!isMac">
         <div class="control-btn control-btn-min" @click="handleMin">
           <v-icon icon="mdi-window-minimize" size="small" />
@@ -79,6 +80,7 @@
 
 <script lang="ts" setup>
 import { onMounted, ref, watch } from 'vue'
+import NetworkProxyControl from './NetworkProxyControl.vue'
 import { useRoute } from 'vue-router'
 import { useTranslation } from 'i18next-vue'
 import { i18nLanguages } from '~/electron/i18n/common-options'
@@ -102,7 +104,7 @@ const syncAnalyticsContext = () => {
 const route = useRoute()
 const isMac = window.electron.platform === 'darwin'
 const layoutStyle = {
-  '--window-control-mask-width': isMac ? '84px' : '210px',
+  '--window-control-mask-width': isMac ? '126px' : '252px',
 }
 const windowIsMaxed = ref(false)
 

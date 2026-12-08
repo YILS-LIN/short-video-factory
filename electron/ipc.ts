@@ -1,11 +1,16 @@
 import fs from 'node:fs'
 import path from 'node:path'
 import { fileURLToPath } from 'node:url'
-import { BrowserWindow, ipcMain, dialog, app, shell } from 'electron'
+import { BrowserWindow, ipcMain, dialog, app, shell, type IpcMainInvokeEvent } from 'electron'
 import { sqBulkInsertOrUpdate, sqDelete, sqInsert, sqQuery, sqUpdate } from './sqlite'
 import { ListFilesFromFolderParams, OpenExternalParams, SelectFolderParams } from './types'
 import type { AnalyticsContextParams, AnalyticsTrackParams } from './analytics-types'
-import { edgeTtsGetVoiceList, edgeTtsSynthesizeToBase64, edgeTtsSynthesizeToFile } from './tts'
+import {
+  edgeTtsGetVoiceList,
+  edgeTtsSynthesizeToBase64,
+  edgeTtsSynthesizeToFile,
+  testProxySettings,
+} from './tts'
 import type { EdgeTtsSynthesizeToFileParams } from './tts/types'
 import { renderVideo } from './ffmpeg'
 import {
@@ -22,6 +27,8 @@ import { setupEffectRendererFrameWriter } from './effect-engine/export-task-mana
 import { getMetadataState } from './metadata/runtime'
 import { validateExternalHttpsUrl } from './lib/external-url'
 import { openDirectory } from './lib/open-directory'
+import { registerLlmProxyIpc } from './llm-proxy'
+import { getProxySettings, setProxySettings } from './lib/proxy-settings'
 import { audioExtensions, isAudioFile } from '../src/lib/render-config'
 
 const __dirname = path.dirname(fileURLToPath(import.meta.url))
@@ -86,7 +93,28 @@ function resolveDefaultFolderPath(customPath?: string | null) {
   return null
 }
 
+function isTrustedMainWindow(event: IpcMainInvokeEvent) {
+  const frame = event.senderFrame
+  return Boolean(
+    frame && isTrustedAnalyticsSender(event.sender.id, frame === event.sender.mainFrame, frame.url),
+  )
+}
+
 export default function initIPC() {
+  registerLlmProxyIpc(isTrustedMainWindow)
+  ipcMain.handle('proxy-get-settings', (event) => {
+    if (!isTrustedMainWindow(event)) throw new Error('Untrusted proxy IPC sender.')
+    return getProxySettings()
+  })
+  ipcMain.handle('proxy-set-settings', (event, input: unknown) => {
+    if (!isTrustedMainWindow(event)) throw new Error('Untrusted proxy IPC sender.')
+    return setProxySettings(input)
+  })
+  ipcMain.handle('proxy-test-settings', (event, input: unknown) => {
+    if (!isTrustedMainWindow(event)) throw new Error('Untrusted proxy IPC sender.')
+    return testProxySettings(input)
+  })
+
   const activeTtsSynthesisControllers = new Map<string, AbortController>()
   setupEffectRendererFrameWriter()
   ipcMain.handle('select-audio-file', async (event, params: SelectFolderParams = {}) => {

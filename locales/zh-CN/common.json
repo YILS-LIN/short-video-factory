@@ -1,4 +1,38 @@
 {
+  "networkProxy": {
+    "title": "网络代理",
+    "currentMode": "网络代理：{{mode}}",
+    "modes": {
+      "direct": "不使用代理",
+      "system": "使用系统代理",
+      "custom": "使用自定义代理"
+    },
+    "customTitle": "自定义代理",
+    "customHelp": "填写代理地址和端口，可以先测试连接，再保存。",
+    "protocol": "代理类型",
+    "host": "服务器地址",
+    "port": "端口",
+    "useAuthentication": "需要用户名和密码",
+    "username": "用户名",
+    "password": "密码",
+    "savedPassword": "留空以保留已保存的密码",
+    "forgetPassword": "清除已保存的密码",
+    "cancel": "取消",
+    "save": "保存",
+    "testConnection": "测试连接",
+    "testPassed": "连接成功，可以保存了。",
+    "invalidAddress": "请填写有效的服务器地址和 1–65535 之间的端口。",
+    "usernameRequired": "请填写代理用户名。",
+    "readFailed": "无法读取代理设置。",
+    "saveFailed": "无法保存代理设置。",
+    "testFailed": "连接失败，请检查代理地址、认证信息和网络。",
+    "authFailed": "代理要求身份验证，请检查用户名和密码。",
+    "credentialStorageUnavailable": "系统凭据库不可用，无法安全保存代理密码。",
+    "certificateFailed": "代理或目标服务的证书不受信任。",
+    "proxyUnreachable": "无法连接代理服务器。",
+    "upstreamFailed": "可连接代理，但目标服务未正常响应。",
+    "busy": "连接测试正在进行，请稍候。"
+  },
   "durationEstimate": {
     "label": "预计时长：约 {{duration}}",
     "hint": "播放时长（[时:]分:秒），不是导出耗时。按正常朗读速度在本地粗略估算，仅供参考；实际时长受配音、语速及内容读法影响。"

@@ -2,6 +2,7 @@ import { createAnthropic } from '@ai-sdk/anthropic'
 import { createOpenAI } from '@ai-sdk/openai'
 import { createOpenAICompatible } from '@ai-sdk/openai-compatible'
 import type { LanguageModel } from 'ai'
+import { llmFetch } from './network-fetch'
 import type { LlmConfig, RequestUrlIssue } from './types'
 
 const normalizeUrl = (url: unknown) =>
@@ -62,12 +63,14 @@ export function createLanguageModel(config: LlmConfig): LanguageModel {
         baseURL,
         apiKey: config.apiKey || undefined,
         headers,
+        fetch: llmFetch,
       }).chatModel(config.modelName)
     case 'openai-responses': {
       const provider = createOpenAI({
         baseURL,
         apiKey: config.apiKey || undefined,
         headers,
+        fetch: llmFetch,
       })
       return provider.responses(config.modelName)
     }
@@ -77,6 +80,7 @@ export function createLanguageModel(config: LlmConfig): LanguageModel {
         apiKey: config.anthropicAuthMode === 'api-key' ? config.apiKey || undefined : undefined,
         authToken: config.anthropicAuthMode === 'bearer' ? config.apiKey || undefined : undefined,
         headers,
+        fetch: llmFetch,
       })
       return provider(config.modelName)
     }

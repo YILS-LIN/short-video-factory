@@ -59,6 +59,15 @@ contextBridge.exposeInMainWorld('electron', {
   openDirectory: (folderPath: string) => ipcRenderer.invoke('open-directory', folderPath),
   listFilesFromFolder: (params: ListFilesFromFolderParams) =>
     ipcRenderer.invoke('list-files-from-folder', params),
+  llmRequest: (request: import('./llm-proxy-types').LlmProxyRequest) =>
+    ipcRenderer.invoke('llm-network-start', request),
+  llmRead: (id: string) => ipcRenderer.invoke('llm-network-read', id),
+  llmCancel: (id: string) => ipcRenderer.invoke('llm-network-cancel', id),
+  getProxySettings: () => ipcRenderer.invoke('proxy-get-settings'),
+  setProxySettings: (input: import('./proxy-types').ProxySettingsInput) =>
+    ipcRenderer.invoke('proxy-set-settings', input),
+  testProxySettings: (input: import('./proxy-types').ProxySettingsInput) =>
+    ipcRenderer.invoke('proxy-test-settings', input),
   edgeTtsGetVoiceList: () => ipcRenderer.invoke('edge-tts-get-voice-list'),
   edgeTtsSynthesizeToBase64: (params: EdgeTtsSynthesizeCommonParams) =>
     ipcRenderer.invoke('edge-tts-synthesize-to-base64', params),

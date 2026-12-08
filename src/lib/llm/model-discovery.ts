@@ -1,6 +1,7 @@
 import { getCustomHeaderIssue } from './config'
 import { normalizeModelIds } from './provider-profiles'
 import { getRequestUrlIssue } from './providers'
+import { llmFetch } from './network-fetch'
 import type { LlmConfig } from './types'
 
 export async function discoverProviderModels(config: LlmConfig, signal: AbortSignal) {
@@ -22,7 +23,7 @@ export async function discoverProviderModels(config: LlmConfig, signal: AbortSig
     headers.set('Authorization', `Bearer ${config.apiKey}`)
 
   const url = `${config.apiUrl.trim().replace(/\/+$/, '')}/models`
-  const response = await fetch(url, { headers, signal, redirect: 'error', credentials: 'omit' })
+  const response = await llmFetch(url, { headers, signal, redirect: 'error', credentials: 'omit' })
   if (!response.ok) throw new Error('Model catalog request failed')
   const payload = await response.json()
   if (!Array.isArray(payload?.data)) throw new Error('Invalid model catalog response')

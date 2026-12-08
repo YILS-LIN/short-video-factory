@@ -1,6 +1,8 @@
 const { app, BrowserWindow, ipcMain } = require('electron')
 const { createServer } = require('node:http')
+const { createConnection } = require('node:net')
 const path = require('node:path')
+const { registerLlmProxyIpc, setProxySettings } = require('./llm-proxy.cjs')
 
 const appDirectory = __dirname
 const sockets = new Set()
@@ -8,14 +10,37 @@ const server = createServer()
 let windowInstance
 let finished = false
 let timeoutId
+let tunneledRequests = 0
 
 app.setName('short-video-factory-llm-test')
 app.setPath('userData', path.join(appDirectory, '.user-data'))
 app.disableHardwareAcceleration()
+registerLlmProxyIpc((event) => {
+  return (
+    event.sender === windowInstance?.webContents && event.senderFrame === event.sender.mainFrame
+  )
+})
 
 server.on('connection', (socket) => {
   sockets.add(socket)
   socket.on('close', () => sockets.delete(socket))
+})
+
+server.on('connect', (req, socket, head) => {
+  if (req.url !== 'svf-llm-fixture.test:80') {
+    socket.end('HTTP/1.1 403 Forbidden\r\n\r\n')
+    return
+  }
+  tunneledRequests++
+  const upstream = createConnection(server.address().port, '127.0.0.1', () => {
+    socket.write('HTTP/1.1 200 Connection Established\r\n\r\n')
+    if (head.length) upstream.write(head)
+    socket.pipe(upstream).pipe(socket)
+  })
+  socket.once('error', () => upstream.destroy())
+  socket.once('close', () => upstream.destroy())
+  upstream.once('error', () => socket.destroy())
+  upstream.once('close', () => socket.destroy())
 })
 
 const corsHeaders = {
@@ -157,6 +182,15 @@ server.on('request', (request, response) => {
     return
   }
 
+  if (requestUrl.pathname.endsWith('/models') && request.method === 'GET') {
+    if (request.headers['sec-fetch-mode']) {
+      response.writeHead(400).end('Expected a main-process request')
+      return
+    }
+    response.writeHead(200, { 'content-type': 'application/json' })
+    response.end(JSON.stringify({ data: [{ id: 'electron-test-model' }] }))
+    return
+  }
   const requestChunks = []
   request.on('data', (chunk) => requestChunks.push(chunk))
   request.on('end', () => {
@@ -182,6 +216,7 @@ server.on('request', (request, response) => {
         'content-type': 'text/event-stream; charset=utf-8',
         connection: 'keep-alive',
       })
+      response.flushHeaders()
       return
     }
 
@@ -215,6 +250,10 @@ const finish = (ok, message) => {
 
 ipcMain.on('llm-harness-result', (event, result) => {
   if (!windowInstance || event.sender !== windowInstance.webContents) return
+  if (result?.ok && tunneledRequests !== 1) {
+    finish(false, `Expected exactly one proxied request, got ${tunneledRequests}`)
+    return
+  }
   finish(Boolean(result?.ok), JSON.stringify(result?.details ?? result?.error ?? 'No details'))
 })
 
@@ -227,6 +266,11 @@ app.whenReady().then(() => {
       return
     }
 
+    const settingResult = setProxySettings({
+      mode: 'custom',
+      custom: { protocol: 'http', host: '127.0.0.1', port: address.port },
+    })
+    if (!settingResult.ok) return finish(false, 'Could not configure the harness proxy')
     windowInstance = new BrowserWindow({
       show: false,
       webPreferences: {

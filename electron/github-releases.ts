@@ -1,4 +1,5 @@
 import axios from 'axios'
+import { getRequestProxyAgent } from './lib/proxy-settings'
 import { compare, prerelease, valid } from 'semver'
 import { z } from 'zod'
 import type { ReleaseChannel } from './metadata/types'
@@ -147,11 +148,15 @@ function getPrereleaseChannel(version: string): ReleaseChannel | null {
 }
 
 async function requestGitHub(url: string): Promise<unknown> {
+  const agent = await getRequestProxyAgent(url)
   const response = await axios.get<unknown>(url, {
+    proxy: false,
+    httpAgent: agent ?? false,
+    httpsAgent: agent ?? false,
     timeout: REQUEST_TIMEOUT_MS,
     maxContentLength: MAX_RESPONSE_BYTES,
     maxBodyLength: MAX_RESPONSE_BYTES,
-    maxRedirects: 3,
+    maxRedirects: 0,
     responseType: 'json',
     headers: {
       Accept: 'application/vnd.github+json',

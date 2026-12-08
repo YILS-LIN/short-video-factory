@@ -1,4 +1,38 @@
 {
+  "networkProxy": {
+    "title": "Network proxy",
+    "currentMode": "Network proxy: {{mode}}",
+    "modes": {
+      "direct": "No proxy",
+      "system": "Use system proxy",
+      "custom": "Use custom proxy"
+    },
+    "customTitle": "Custom proxy",
+    "customHelp": "Enter the proxy address and port. You can test the connection before saving.",
+    "protocol": "Proxy type",
+    "host": "Server address",
+    "port": "Port",
+    "useAuthentication": "Requires a username and password",
+    "username": "Username",
+    "password": "Password",
+    "savedPassword": "Leave blank to keep the saved password",
+    "forgetPassword": "Clear the saved password",
+    "cancel": "Cancel",
+    "save": "Save",
+    "testConnection": "Test connection",
+    "testPassed": "Connection successful. You can save these settings now.",
+    "invalidAddress": "Enter a valid server address and a port between 1 and 65535.",
+    "usernameRequired": "Enter the proxy username.",
+    "readFailed": "Could not load the proxy settings.",
+    "saveFailed": "Could not save the proxy settings.",
+    "testFailed": "Connection failed. Check the proxy details and your network.",
+    "authFailed": "The proxy requires authentication. Check the username and password.",
+    "credentialStorageUnavailable": "The system credential store is unavailable. The proxy password cannot be saved securely.",
+    "certificateFailed": "The proxy or destination certificate is not trusted.",
+    "proxyUnreachable": "The proxy server could not be reached.",
+    "upstreamFailed": "The connection reached the service, but the service did not respond successfully.",
+    "busy": "A connection test is already running."
+  },
   "durationEstimate": {
     "label": "Approx. length: {{duration}}",
     "hint": "Playback length ([h:]min:sec), not export processing time. Estimated locally at a normal reading pace, for reference only. Actual length depends on the voice, speech rate and pronunciation."

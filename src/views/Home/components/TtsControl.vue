@@ -111,6 +111,8 @@ const handleTryListening = async () => {
         rate: appStore.speed,
       },
     })
+    currentAudio = new Audio(`data:audio/mp3;base64,${speech}`)
+    await currentAudio.play()
     trackAnalytics('tts_preview_finished', {
       operation_id: operationId,
       outcome: 'success',
@@ -118,8 +120,6 @@ const handleTryListening = async () => {
       tts_characters: appStore.tryListeningText.length,
     })
     analyticsReported = true
-    currentAudio = new Audio(`data:audio/mp3;base64,${speech}`)
-    currentAudio.play()
     toast.info(t('features.tts.info.playTryAudio'))
   } catch (error: any) {
     if (!analyticsReported) {
@@ -183,11 +183,17 @@ const speedItems = computed(() => {
   ]
 })
 
+let voiceRequestSequence = 0
 const fetchVoices = async () => {
+  const sequence = ++voiceRequestSequence
   try {
-    appStore.originalVoicesList = await window.electron.edgeTtsGetVoiceList()
+    const voices = await window.electron.edgeTtsGetVoiceList()
+    if (sequence !== voiceRequestSequence) return
+    appStore.originalVoicesList = voices
+    if (!voices.some((voice) => voice.Name === appStore.voice?.Name)) appStore.voice = null
     console.info('EdgeTTS语音列表已更新', { voiceCount: appStore.originalVoicesList.length })
   } catch (error: any) {
+    if (sequence !== voiceRequestSequence) return
     console.log('获取EdgeTTS语音列表失败', error)
     const errorMessage = error?.error?.message || error?.message || error
     toast.error({
@@ -212,14 +218,15 @@ const fetchVoices = async () => {
     })
   }
 }
-onMounted(async () => {
-  await fetchVoices()
-  if (!appStore.originalVoicesList.find((voice) => voice.Name === appStore.voice?.Name)) {
-    appStore.voice = null
-  }
+const refreshVoices = () => void fetchVoices()
+onMounted(() => {
+  window.addEventListener('proxy-settings-changed', refreshVoices)
+  refreshVoices()
 })
 
 onUnmounted(() => {
+  window.removeEventListener('proxy-settings-changed', refreshVoices)
+  voiceRequestSequence++
   if (currentAudio) {
     currentAudio.pause()
     currentAudio.currentTime = 0

@@ -9,8 +9,30 @@ import {
 } from './types'
 import { getAppTempPath } from '../lib/tools'
 import { app } from 'electron'
+import {
+  classifyProxyError,
+  createProxyTestResolver,
+  getRequestProxyAgent,
+} from '../lib/proxy-settings'
+import type { ProxyActionResult } from '../proxy-types'
 
-const edgeTts = new EdgeTTS()
+const edgeTts = new EdgeTTS(getRequestProxyAgent)
+let proxyTestRunning = false
+
+export async function testProxySettings(input: unknown): Promise<ProxyActionResult> {
+  if (proxyTestRunning) return { ok: false, error: 'busy' }
+  proxyTestRunning = true
+  try {
+    const edge = new EdgeTTS(createProxyTestResolver(input))
+    const voices = await edge.getVoices(AbortSignal.timeout(12000))
+    if (!voices.length) return { ok: false, error: 'upstream-error' }
+    return { ok: true }
+  } catch (error) {
+    return { ok: false, error: classifyProxyError(error) }
+  } finally {
+    proxyTestRunning = false
+  }
+}
 const setupTime = new Date().getTime()
 const EDGE_TTS_CBR_BITS_PER_SECOND = 48_000
 
@@ -46,8 +68,13 @@ app.on('before-quit', () => {
   clearCurrentTtsFiles()
 })
 
-export function edgeTtsGetVoiceList() {
-  return edgeTts.getVoices()
+export async function edgeTtsGetVoiceList() {
+  try {
+    return await edgeTts.getVoices()
+  } catch (error) {
+    // Axios errors can contain the full agent/config; never serialize that through IPC.
+    throw new Error(`Edge TTS voice list: ${classifyProxyError(error)}`)
+  }
 }
 
 export async function edgeTtsSynthesizeToBase64(params: EdgeTtsSynthesizeCommonParams) {

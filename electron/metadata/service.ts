@@ -1,4 +1,5 @@
 import axios from 'axios'
+import { getRequestProxyAgent, describeProxyFailure } from '../lib/proxy-settings'
 import { createHash } from 'node:crypto'
 import { canonicalizeEx } from 'json-canonicalize'
 import type { MetadataCache } from './cache'
@@ -178,7 +179,11 @@ export class MetadataService {
 }
 
 async function defaultManifestFetcher(url: string): Promise<unknown> {
+  const agent = await getRequestProxyAgent(url)
   const response = await axios.get<unknown>(url, {
+    proxy: false,
+    httpAgent: agent ?? false,
+    httpsAgent: agent ?? false,
     timeout: REQUEST_TIMEOUT_MS,
     maxContentLength: MAX_RESPONSE_BYTES,
     maxBodyLength: MAX_RESPONSE_BYTES,
@@ -212,6 +217,8 @@ function isRecord(value: unknown): value is Record<string, unknown> {
 }
 
 function getErrorMessage(error: unknown): string {
+  const proxyMessage = describeProxyFailure(error)
+  if (proxyMessage) return proxyMessage
   if (axios.isAxiosError(error)) {
     if (error.response) return `Metadata API request failed with HTTP ${error.response.status}.`
     if (error.code === 'ECONNABORTED' || error.code === 'ETIMEDOUT') {
