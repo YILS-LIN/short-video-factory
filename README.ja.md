@@ -84,28 +84,6 @@ AI Short Video Factory は、AI で短尺動画の制作を簡単にするオー
 
 <p align="right">(<a href="#readme-top">トップへ戻る</a>)</p>
 
-## 🤝 スポンサー
-
-本プロジェクトの継続的な開発を支援してくださっている、以下のパートナーに感謝します!
-
-<table>
-  <tr>
-    <td width="180" align="center">
-      <a href="https://www.jalapeno-cloud.ai?invite=short-video-factory">
-        <img src="https://github.com/user-attachments/assets/9a575788-0c19-4642-b9a3-64c9639224ca" alt="Jalapeno Cloud Logo" width="180">
-      </a>
-    </td>
-    <td>
-      <strong>Jalapeno Cloud</strong>
-      <p>Jalapeno Cloud は、信頼できる供給経路を持つ自社デプロイのモデルトークンと、元のクラウド事業者から直接調達した Seedance を提供しています。</p>
-      <p>🎁 <strong>限定特典:</strong> 登録すると $1 分の無料クレジットがもらえ、チャージのたびに 20% のボーナスクレジットが付きます(実質 16.7% オフ)。</p>
-      <a href="https://www.jalapeno-cloud.ai?invite=short-video-factory">ウェブサイトを見る ↗</a>
-    </td>
-  </tr>
-</table>
-
-<p align="right">(<a href="#readme-top">トップへ戻る</a>)</p>
-
 ## 🗺️ ロードマップ
 
 **このプロジェクトが気に入ったら、ぜひ Star をお願いします!**
