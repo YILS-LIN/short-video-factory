@@ -65,6 +65,10 @@ interface Window {
     edgeTtsSynthesizeToFile: (
       params: import('./tts/types').EdgeTtsSynthesizeToFileParams,
     ) => Promise<import('./tts/types').EdgeTtsSynthesizeToFileResult>
+    selectCoverSource: () => Promise<import('./cover-types').CoverSource | null>
+    exportCover: (
+      input: import('./cover-types').CoverExportInput,
+    ) => Promise<import('./cover-types').CoverExportResult>
     renderVideo: (
       params: import('./ffmpeg/types').RenderVideoParams,
     ) => Promise<import('./ffmpeg/types').ExecuteFFmpegResult>

@@ -68,7 +68,15 @@
           >
             {{ t('features.render.config.openOutputDirectory') }}
           </v-btn>
-          <v-btn class="!h-10 !px-6" :disabled="taskInProgress" @click="configDialogShow = true">
+          <v-btn
+            variant="text"
+            class="!h-10 !px-2 !text-[12px]"
+            :disabled="taskInProgress"
+            data-testid="select-cover"
+            @click="emit('selectCover')"
+            >{{ t('cover.make') }}</v-btn
+          >
+          <v-btn class="!h-10 !px-4" :disabled="taskInProgress" @click="configDialogShow = true">
             <v-icon class="mt-1" start size="small">mdi-cog</v-icon>
             {{ t('common.buttons.config') }}
           </v-btn>
@@ -124,6 +132,7 @@ const handleOpenOutputDirectory = async () => {
 const emit = defineEmits<{
   (e: 'renderVideo'): void
   (e: 'cancelRender'): void
+  (e: 'selectCover'): void
 }>()
 
 const taskInProgress = computed(() => {

@@ -38,9 +38,15 @@
           class="shrink-0"
           @render-video="handleRenderVideo"
           @cancel-render="handleCancelRender"
+          @select-cover="selectCover"
         />
       </div>
     </div>
+    <VideoCoverDialog
+      :source="coverSource"
+      :start-editing="coverStartsEditing"
+      @close="coverSource = null"
+    />
   </div>
 </template>
 
@@ -49,6 +55,8 @@ import TextGenerate from './components/TextGenerate.vue'
 import VideoManage from './components/VideoManage.vue'
 import TtsControl from './components/TtsControl.vue'
 import VideoRender from './components/VideoRender.vue'
+import VideoCoverDialog from './components/VideoCoverDialog.vue'
+import type { CoverSource } from '~/electron/cover-types'
 import GenerationOptions from './components/GenerationOptions.vue'
 import TopBar from './components/TopBar.vue'
 
@@ -71,6 +79,19 @@ const toast = useToast()
 const appStore = useAppStore()
 const { t } = useTranslation()
 const isMac = window.electron.platform === 'darwin'
+const coverSource = ref<CoverSource | null>(null)
+const coverStartsEditing = ref(false)
+async function selectCover() {
+  try {
+    const source = await window.electron.selectCoverSource()
+    if (source) {
+      coverStartsEditing.value = true
+      coverSource.value = source
+    }
+  } catch {
+    toast.error(t('cover.sourceMissing'))
+  }
+}
 
 let dragState: {
   startMouseX: number
@@ -616,6 +637,7 @@ const renderSingleVideo = async (
     enterStage('export')
     const renderResult = await window.electron.renderVideo({
       diagnosticContext: logContext,
+      offerCover: !batch,
       ...videoSegments,
       videoFillMode: editing.fill,
       audioFiles: {
@@ -673,6 +695,10 @@ const renderSingleVideo = async (
     }
     finishTask('succeeded')
     appStore.updateRenderStatus(RenderStatus.Completed)
+    if (!batch && renderResult.coverSource) {
+      coverStartsEditing.value = false
+      coverSource.value = renderResult.coverSource
+    }
   } catch (error: any) {
     if (task.finished) return
     finishTask('failed', error)

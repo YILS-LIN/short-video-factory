@@ -57,7 +57,10 @@ describe('VideoRender configuration drafts', () => {
         .find((btn) => btn.text().includes('features.render.config.openOutputDirectory'))!
       expect(button.attributes('disabled')).toBe('true')
       expect(button.attributes('variant')).toBe('text')
-      expect(button.element.nextElementSibling?.textContent).toContain('common.buttons.config')
+      const cover = wrapper.get('[data-testid="select-cover"]')
+      expect(cover.text()).toContain('cover.make')
+      await cover.trigger('click')
+      expect(wrapper.emitted('selectCover')).toHaveLength(1)
       store.renderConfig.outputPath = 'C:/video output'
       store.renderStatus = RenderStatus.Rendering
       await button.trigger('click')

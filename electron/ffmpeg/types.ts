@@ -9,6 +9,7 @@ export interface AudioVolumeConfig {
 export type VideoFillMode = 'contain' | 'cover'
 
 export interface RenderVideoParams {
+  offerCover?: boolean
   diagnosticContext?: import('../../src/lib/generation-diagnostics').GenerationLogContext
   videoFiles: string[]
   timeRanges: [string, string][]
@@ -32,4 +33,5 @@ export interface ExecuteFFmpegResult {
   code: number
   subtitleExportError?: string
   outputPath?: string
+  coverSource?: import('../cover-types').CoverSource
 }

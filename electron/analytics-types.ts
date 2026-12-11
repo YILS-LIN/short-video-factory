@@ -18,6 +18,11 @@ export type AnalyticsEventName =
   | 'provider_test_finished'
   | 'update_check_finished'
   | 'media_import_finished'
+  | 'cover_editor_opened'
+  | 'cover_frame_selected'
+  | 'cover_export_started'
+  | 'cover_export_finished'
+  | 'cover_editor_closed'
 
 export type AnalyticsScalar = string | number | boolean
 

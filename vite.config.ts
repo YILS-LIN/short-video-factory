@@ -133,7 +133,13 @@ export default defineConfig(({ mode, command }) => {
     },
     plugins: [
       syncElectronDevServerUrl(),
-      vue(),
+      vue({
+        template: {
+          compilerOptions: {
+            isCustomElement: (tag) => ['video-player', 'video-skin'].includes(tag),
+          },
+        },
+      }),
       vueDevTools(),
       UnoCSS(),
       electron({

@@ -35,6 +35,39 @@ describe('analytics event schema', () => {
     })
   })
 
+  it('keeps only cover funnel metadata and excludes file contents and private paths', () => {
+    const approved = {
+      cover_session_id: '6854a4ce-b513-4886-9270-f2449c8e2e3e',
+      operation_id: '5046fff8-e195-4bba-af6a-a8725e8ee9ca',
+      cover_entry: 'local_video',
+      cover_output: 'image_and_video',
+      cover_has_text: true,
+      cover_export_outcome: 'partial',
+      cover_failure: 'intro_failed',
+      duration_ms: 1024,
+    }
+    expect(isAnalyticsEventName('cover_export_finished')).toBe(true)
+    expect(
+      sanitizeAnalyticsData('cover_export_finished', {
+        ...approved,
+        source_id: 'user-specific token',
+        text: 'private caption',
+        path: '/private/render.mp4',
+        jpeg: 'data:image/jpeg',
+        error: 'Could not open /private/render.mp4',
+      }),
+    ).toEqual(approved)
+    expect(
+      sanitizeAnalyticsData('cover_export_finished', {
+        cover_session_id: '/private/render.mp4',
+        cover_entry: 'another source',
+        cover_failure: 'Error: /some/path',
+        cover_output: 'private-file.jpg',
+        cover_export_outcome: 'private text',
+      }),
+    ).toEqual({})
+  })
+
   it('does not accept attributes not defined for that event', () => {
     expect(
       sanitizeAnalyticsData('app_ready', {

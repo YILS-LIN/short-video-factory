@@ -290,8 +290,7 @@ export async function renderVideo(
         }
       }
     }
-    // 返回结果
-    return result
+    return result.code === 0 ? { ...result, outputPath } : result
   } catch (error) {
     if (isEffectRenderCancelledError(error) || params.abortSignal?.aborted) {
       return {

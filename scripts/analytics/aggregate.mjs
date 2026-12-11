@@ -4,6 +4,7 @@ import os from 'node:os'
 import path from 'node:path'
 import readline from 'node:readline'
 import { pathToFileURL } from 'node:url'
+import { summarizeCoverUsage } from './cover.mjs'
 
 const UUID_PATTERN = /^[0-9a-f]{8}-[0-9a-f]{4}-[1-8][0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/i
 const TIME_ZONE = 'Asia/Shanghai'
@@ -683,6 +684,7 @@ export function aggregateEvents(inputRows, options = {}) {
       productionFourWeeksRate: fourWeekEligible ? fourWeekProduction / fourWeekEligible : null,
       observedSilentReturnInstallations: silentReturnInstallations,
     },
+    coverUsage: summarizeCoverUsage(normalizedRows),
     resourceUsage: {
       inputTokens: resourceTotals.inputTokens,
       outputTokens: resourceTotals.outputTokens,

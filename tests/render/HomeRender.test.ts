@@ -3,6 +3,7 @@ import { flushPromises, mount } from '@vue/test-utils'
 import { defineComponent, h, reactive } from 'vue'
 import { beforeEach, describe, expect, it, vi } from 'vitest'
 import Home from '../../src/views/Home/index.vue'
+import type { CoverSource } from '~/electron/cover-types'
 
 const mocks = vi.hoisted(() => ({
   RenderStatus: {
@@ -229,7 +230,12 @@ describe('Home video render flow', () => {
         this.renderStatus = status
       },
     })
-    const renderDeferred = createDeferred<{ stdout: string; stderr: string; code: number }>()
+    const renderDeferred = createDeferred<{
+      stdout: string
+      stderr: string
+      code: number
+      coverSource?: CoverSource
+    }>()
     const renderVideo = vi.fn((_params: { videoFillMode?: string }) => renderDeferred.promise)
     const validateAudioFile = vi.fn().mockResolvedValue(true)
     const listFilesFromFolder = vi
@@ -265,6 +271,7 @@ describe('Home video render flow', () => {
           VideoManage: VideoManageStub,
           TtsControl: TtsControlStub,
           VideoRender: VideoRenderStub,
+          VideoCoverDialog: true,
           GenerationOptions: true,
           TopBar: true,
         },
@@ -279,12 +286,20 @@ describe('Home video render flow', () => {
       storeState.renderConfig.segmentMode = 'standard'
       storeState.renderConfig.segmentOrder = 'random'
       storeState.renderConfig.videoFillMode = 'contain'
-      renderDeferred.resolve({ stdout: '', stderr: '', code: 0 })
+      const coverSource = {
+        id: 'current-render',
+        name: 'success(1).mp4',
+        url: 'file:///success(1).mp4',
+      }
+      renderDeferred.resolve({ stdout: '', stderr: '', code: 0, coverSource })
       await vi.waitFor(() => expect(renderVideo).toHaveBeenCalledTimes(count))
       await vi.waitFor(() => expect(storeState.batchProgress?.running ?? false).toBe(false))
 
       await vi.waitFor(() => expect(storeState.renderStatus).toBe(mocks.RenderStatus.Completed))
       expect(mocks.toast.success).toHaveBeenCalledWith('features.render.success.succeeded')
+      const dialog = wrapper.getComponent({ name: 'VideoCoverDialog' })
+      expect(dialog.props('source')).toEqual(count === 1 ? coverSource : null)
+      expect(dialog.props('startEditing')).toBe(false)
       expect(mocks.getTextForSynthesis).toHaveBeenCalledTimes(count)
       expect(mocks.synthesizeSpeech).toHaveBeenCalledWith(
         expect.objectContaining({ text: 'A generated script', withCaption: true }),
@@ -305,7 +320,9 @@ describe('Home video render flow', () => {
         })
       }
       for (const call of renderVideo.mock.calls) {
-        expect(call[0]).toEqual(expect.objectContaining({ videoFillMode: 'cover' }))
+        expect(call[0]).toEqual(
+          expect.objectContaining({ videoFillMode: 'cover', offerCover: count === 1 }),
+        )
       }
       expect(renderVideo).toHaveBeenCalledWith(
         expect.objectContaining({

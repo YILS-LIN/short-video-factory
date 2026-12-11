@@ -54,6 +54,7 @@
     "@types/semver": "7.8.0",
     "@types/wicg-file-system-access": "^2023.10.6",
     "@types/ws": "^8.18.1",
+    "@videojs/html": "10.9.0",
     "@vitejs/plugin-vue": "^6.0.0",
     "@vue/test-utils": "2.4.6",
     "@vueuse/core": "^13.5.0",

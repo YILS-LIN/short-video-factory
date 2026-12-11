@@ -84,3 +84,47 @@ export function autoLineBreak(params: {
     lines: lines.map((line) => ({ text: joinTokens(line) })).filter((line) => line.text),
   }
 }
+
+// Cover titles preserve literal punctuation and spacing typed into the editor.
+export function layoutCoverText(params: Parameters<typeof autoLineBreak>[0]) {
+  const { text, style, videoWidth, measure } = params
+  const maxWidth = Math.max(1, Math.floor(videoWidth * style.maxWidthRatio))
+  const wrap = (fontSize: number) => {
+    const output: SubtitleRenderLine[] = []
+    for (const paragraph of text.split(/\r?\n/)) {
+      const parts =
+        paragraph.match(
+          /[\p{Script=Han}\p{Script=Hiragana}\p{Script=Katakana}\p{Script=Hangul}]|\s+|[^\s\p{Script=Han}\p{Script=Hiragana}\p{Script=Katakana}\p{Script=Hangul}]+/gu,
+        ) ?? []
+      let line = ''
+      for (const part of parts) {
+        if (line && part.trim() && measure(line + part, fontSize) > maxWidth) {
+          output.push({ text: line.trimEnd() })
+          line = part
+        } else {
+          line += part
+        }
+      }
+      output.push({ text: line.trimEnd() })
+    }
+    return output
+  }
+
+  for (let fontSize = style.fontSize; fontSize > style.minFontSize; fontSize -= 1) {
+    const lines = wrap(fontSize)
+    if (
+      lines.length <= style.maxLines &&
+      lines.every((line) => measure(line.text, fontSize) <= maxWidth)
+    )
+      return { lines, fontSize, overflow: false }
+  }
+  const fontSize = style.minFontSize
+  const lines = wrap(fontSize)
+  return {
+    lines,
+    fontSize,
+    overflow:
+      lines.length > style.maxLines ||
+      lines.some((line) => measure(line.text, fontSize) > maxWidth),
+  }
+}

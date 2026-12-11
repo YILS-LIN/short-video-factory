@@ -73,6 +73,9 @@ contextBridge.exposeInMainWorld('electron', {
     ipcRenderer.invoke('edge-tts-synthesize-to-base64', params),
   edgeTtsSynthesizeToFile: (params: EdgeTtsSynthesizeToFileParams) =>
     ipcRenderer.invoke('edge-tts-synthesize-to-file', params),
+  selectCoverSource: () => ipcRenderer.invoke('cover-select-source'),
+  exportCover: (input: import('./cover-types').CoverExportInput) =>
+    ipcRenderer.invoke('cover-export', input),
   renderVideo: (params: RenderVideoParams) => ipcRenderer.invoke('render-video', params),
   analyticsTrack: (params: AnalyticsTrackParams) => ipcRenderer.invoke('analytics-track', params),
   analyticsSetContext: (params: AnalyticsContextParams) =>
