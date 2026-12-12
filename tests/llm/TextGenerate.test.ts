@@ -215,6 +215,54 @@ describe('TextGenerate configuration and request lifecycle', () => {
     }
   })
 
+  it('runs saved provider tests independently and cancels pending cards on close', async () => {
+    const { wrapper, storeState, findDialogButton } = createHost()
+    const first = createDeferred<unknown>()
+    const second = createDeferred<unknown>()
+    mocks.generateCopywriting.mockReturnValueOnce(first.promise).mockReturnValueOnce(second.promise)
+    try {
+      storeState.saveProviderProfile({
+        id: 'second',
+        name: '',
+        config: { ...validConfig(), modelName: 'second-model' },
+        models: ['second-model'],
+      })
+      findDialogButton('common.buttons.config')!.click()
+      await flushPromises()
+      const rows = document.querySelectorAll('.saved-provider-row')
+      const button = (index: number, label: string) =>
+        rows[index].querySelector<HTMLButtonElement>(`button[aria-label="${label}"]`)
+      expect(rows[1].querySelector('.saved-provider-name')?.textContent).toBe(
+        'features.llm.config.defaultProviderName',
+      )
+      button(0, 'common.buttons.test')!.click()
+      await flushPromises()
+      expect(button(1, 'common.buttons.test')!.disabled).toBe(false)
+      button(1, 'common.buttons.test')!.click()
+      await flushPromises()
+      expect(mocks.generateCopywriting).toHaveBeenCalledTimes(2)
+      expect(button(0, 'features.llm.config.testingProvider')!.disabled).toBe(true)
+      expect(button(1, 'features.llm.config.testingProvider')!.disabled).toBe(true)
+      second.resolve({ text: 'ok', status: 'completed' })
+      await flushPromises()
+      expect(button(1, 'features.llm.config.retestPassed')!.disabled).toBe(false)
+      expect(button(0, 'features.llm.config.testingProvider')!.disabled).toBe(true)
+      const { abortSignal } = mocks.generateCopywriting.mock.calls[0][0]
+      expect(abortSignal.aborted).toBe(false)
+      findDialogButton('features.llm.config.finishProviders')!.click()
+      await flushPromises()
+      expect(abortSignal.aborted).toBe(true)
+      first.resolve({ text: 'late', status: 'completed' })
+      await flushPromises()
+      findDialogButton('common.buttons.config')!.click()
+      await flushPromises()
+      expect(findDialogButton('features.llm.config.retestPassed')).toBeNull()
+    } finally {
+      wrapper.unmount()
+      document.body.innerHTML = ''
+    }
+  })
+
   it('clears card test results when the main configuration dialog closes', async () => {
     const { wrapper, findDialogButton } = createHost()
     mocks.generateCopywriting.mockResolvedValue({ text: 'ok', status: 'completed' })

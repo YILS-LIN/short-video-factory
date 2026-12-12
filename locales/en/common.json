@@ -336,7 +336,7 @@
         "addModelId": "Add this model ID",
         "addProvider": "Add provider",
         "providerName": "Configuration name",
-        "defaultProviderName": "Default configuration",
+        "defaultProviderName": "Custom configuration",
         "activeProvider": "In use",
         "useProvider": "Use this model",
         "createProvider": "Create provider",

@@ -123,8 +123,8 @@
                               size="small"
                               variant="text"
                               icon="mdi-pulse"
-                              :loading="testingProfileId === profile.id"
-                              :disabled="!!testAbortController"
+                              :loading="connectionTests.has(profile.id)"
+                              :disabled="connectionTests.has(profile.id)"
                               :title="profileTestLabel(profile.id)"
                               :aria-label="profileTestLabel(profile.id)"
                               @click="testSavedProfile(profile)"
@@ -198,7 +198,7 @@
                               <v-text-field
                                 v-model="profileName"
                                 :label="t('features.llm.config.providerName')"
-                                :placeholder="defaultProfileName(config, editingProviderId)"
+                                :placeholder="defaultProfileName(config)"
                                 hide-details
                               />
                               <v-text-field
@@ -533,7 +533,7 @@
                               width="2"
                             />
                             {{
-                              testAbortController
+                              testLoading
                                 ? t('common.buttons.stop')
                                 : t('common.buttons.test')
                             }}
@@ -734,7 +734,7 @@
 </template>
 
 <script lang="ts" setup>
-import { computed, h, nextTick, onBeforeUnmount, ref, toRaw, watch } from 'vue'
+import { computed, h, nextTick, onBeforeUnmount, ref, shallowReactive, toRaw, watch } from 'vue'
 import { useTranslation } from 'i18next-vue'
 import { useToast } from 'vue-toastification'
 import ActionToastEmbed from '@/components/ActionToastEmbed.vue'
@@ -760,7 +760,6 @@ import {
   type ProviderPreset,
 } from '@/lib/llm/provider-presets'
 import {
-  LEGACY_PROVIDER_ID,
   normalizeModelIds,
   type ProviderProfile,
 } from '@/lib/llm/provider-profiles'
@@ -787,7 +786,6 @@ const props = defineProps<{ disabled?: boolean }>()
 const outputText = ref('')
 const unclosedThinkingOutput = ref('')
 const abortController = ref<AbortController | null>(null)
-const testAbortController = ref<AbortController | null>(null)
 const configDialogShow = ref(false)
 const config = ref<LlmConfig>(structuredClone(toRaw(appStore.llmConfig)))
 const providerPage = ref<'list' | 'choose' | 'editor'>('list')
@@ -816,13 +814,13 @@ const latestGenerationAnalytics = ref<GenerationUsageSummary>({
   callCount: 0,
   usageComplete: false,
 })
-const testLoading = ref(false)
+// 编辑器草稿使用 undefined，已保存的卡片按提供商 ID 独立测试。
+const connectionTests = shallowReactive(new Map<string | undefined, AbortController>())
+const testLoading = computed(() => connectionTests.has(undefined))
 const testResult = ref<'success' | 'error'>()
 const profileTestStatus = ref(new Map<string, { status: 'success' | 'error' }>())
-const testingProfileId = ref<string | null>(null)
 const configTab = ref<ConfigTab>('connection')
 const requestId = ref(0)
-const testRequestId = ref(0)
 const generationPhase = ref<GenerationPhase | null>(null)
 const historyRevision = ref(0)
 let configDialogRevision = 0
@@ -889,21 +887,16 @@ const applySelectedProfile = () => {
     appStore.selectProviderProfile(selectedProfile.value.id)
   handleCloseDialog()
 }
-const defaultProfileName = (value: LlmConfig, id?: string | null) => {
+const defaultProfileName = (value: LlmConfig) => {
   const preset = availableProviders.value.find((entry) => matchesProvider(value, entry))
   if (preset) {
     const preferChinese = (i18next?.resolvedLanguage ?? 'zh-CN').startsWith('zh')
     return (preferChinese && preset.nameZh) || preset.name
   }
-  if (id === LEGACY_PROVIDER_ID) return t('features.llm.config.defaultProviderName')
-  try {
-    return new URL(value.apiUrl).host
-  } catch {
-    return t('features.llm.config.customProvider')
-  }
+  return t('features.llm.config.defaultProviderName')
 }
 const profileTitle = (profile: ProviderProfile) =>
-  profile.name || defaultProfileName(profile.config, profile.id)
+  profile.name || defaultProfileName(profile.config)
 const editorTitle = computed(() => {
   const profile = appStore.providerProfiles.find(({ id }) => id === editingProviderId.value)
   return t(
@@ -999,20 +992,20 @@ const editProvider = (id: string) => {
 const deleteProvider = (id: string) => {
   if (!window.confirm(t('features.llm.config.deleteProviderConfirm'))) return
   appStore.removeProviderProfile(id)
-  if (testingProfileId.value === id) cancelTestConnection()
+  cancelTestConnection(id)
   profileTestStatus.value.delete(id)
   if (selectedProfileId.value === id)
     selectedProfileId.value = appStore.activeProviderId ?? appStore.providerProfiles[0]?.id ?? null
 }
 const profileTestLabel = (id: string) => {
   const status = profileTestStatus.value.get(id)?.status
-  if (testingProfileId.value === id) return t('features.llm.config.testingProvider')
+  if (connectionTests.has(id)) return t('features.llm.config.testingProvider')
   if (status === 'success') return t('features.llm.config.retestPassed')
   if (status === 'error') return t('features.llm.config.retestFailed')
   return t('common.buttons.test')
 }
 const testSavedProfile = (profile: ProviderProfile) => {
-  if (testAbortController.value) return
+  if (connectionTests.has(profile.id)) return
   profileTestStatus.value.delete(profile.id)
   void handleTestConnection(profile)
 }
@@ -1142,19 +1135,20 @@ watch(
   { flush: 'post' },
 )
 
-const cancelTestConnection = () => {
-  testRequestId.value += 1
-  testAbortController.value?.abort()
-  testAbortController.value = null
-  testingProfileId.value = null
-  testLoading.value = false
+const cancelTestConnection = (id?: string) => {
+  const controller = connectionTests.get(id)
+  connectionTests.delete(id)
+  controller?.abort()
+}
+const cancelAllConnectionTests = () => {
+  for (const id of connectionTests.keys()) cancelTestConnection(id)
 }
 
 watch(
   config,
   () => {
     testResult.value = undefined
-    if (testAbortController.value) cancelTestConnection()
+    if (testLoading.value) cancelTestConnection()
   },
   { deep: true, flush: 'sync' },
 )
@@ -1403,7 +1397,7 @@ watch(
     }
     if (!wasOpen) return
 
-    cancelTestConnection()
+    cancelAllConnectionTests()
     testResult.value = undefined
     profileTestStatus.value.clear()
     clearCatalog()
@@ -1421,7 +1415,7 @@ watch(
 onBeforeUnmount(() => {
   requestId.value += 1
   abortController.value?.abort()
-  cancelTestConnection()
+  cancelAllConnectionTests()
   clearCatalog()
 })
 const validateConfigBeforeRequest = () => {
@@ -1454,12 +1448,13 @@ const handleSaveConfig = () => {
     if (!validateConfigBeforeRequest()) return
     const id = editingProviderId.value ?? crypto.randomUUID()
     const previous = appStore.providerProfiles.find((profile) => profile.id === id)
-    if (previous && !sameConfig(previous.config, config.value)) profileTestStatus.value.delete(id)
+    if (previous && !sameConfig(previous.config, config.value)) {
+      cancelTestConnection(id)
+      profileTestStatus.value.delete(id)
+    }
     appStore.saveProviderProfile({
       id,
-      name:
-        profileName.value.trim() ||
-        (id === LEGACY_PROVIDER_ID ? '' : defaultProfileName(config.value)),
+      name: profileName.value.trim(),
       config: normalizeLlmConfig(config.value),
       models: draftModels.value,
     })
@@ -1487,7 +1482,7 @@ const fillBuiltinPrompt = () => {
 const addHeader = () => config.value.customHeaders.push({ name: '', value: '' })
 const removeHeader = (index: number) => config.value.customHeaders.splice(index, 1)
 const handleTestConnection = async (profile?: ProviderProfile) => {
-  if (testAbortController.value) {
+  if (!profile && testLoading.value) {
     cancelTestConnection()
     return
   }
@@ -1496,8 +1491,9 @@ const handleTestConnection = async (profile?: ProviderProfile) => {
     testResult.value = undefined
     if (!validateConfigBeforeRequest()) return
   }
-  const currentTestRequestId = ++testRequestId.value
+  const id = profile?.id
   const controller = new AbortController()
+  const isCurrent = () => connectionTests.get(id) === controller
   const requestConfig = structuredClone(toRaw(normalizeLlmConfig(profile?.config ?? config.value)))
   const testStartedAt = performance.now()
   let providerTestOutcome: 'success' | 'failed' | 'cancelled' | undefined
@@ -1509,9 +1505,7 @@ const handleTestConnection = async (profile?: ProviderProfile) => {
   let providerTestInputKnown = true
   let providerTestOutputKnown = true
   const providerTestOperationId = createAnalyticsOperationId()
-  testLoading.value = true
-  testAbortController.value = controller
-  testingProfileId.value = profile?.id ?? null
+  connectionTests.set(id, controller)
   try {
     const result = await generateCopywriting({
       llmConfig: requestConfig,
@@ -1531,7 +1525,7 @@ const handleTestConnection = async (profile?: ProviderProfile) => {
         else providerTestOutputTokens += usage.outputTokens
       },
     })
-    if (currentTestRequestId !== testRequestId.value) return
+    if (!isCurrent()) return
     if (controller.signal.aborted || result.status === 'cancelled') {
       providerTestOutcome = 'cancelled'
       return
@@ -1543,9 +1537,10 @@ const handleTestConnection = async (profile?: ProviderProfile) => {
     else testResult.value = 'success'
     providerTestOutcome = 'success'
   } catch (error) {
-    if (currentTestRequestId === testRequestId.value && controller.signal.aborted) {
+    if (!isCurrent()) return
+    if (controller.signal.aborted) {
       providerTestOutcome = 'cancelled'
-    } else if (currentTestRequestId === testRequestId.value) {
+    } else {
       if (profile) profileTestStatus.value.set(profile.id, { status: 'error' })
       else testResult.value = 'error'
       providerTestOutcome = 'failed'
@@ -1553,7 +1548,7 @@ const handleTestConnection = async (profile?: ProviderProfile) => {
       showError(t('features.llm.errors.connectionFailed') as string, error, requestConfig)
     }
   } finally {
-    if (currentTestRequestId === testRequestId.value) {
+    if (isCurrent()) {
       // Duration is intentionally not reported for a cancelled or superseded test.
       if (providerTestOutcome) {
         trackAnalytics('provider_test_finished', {
@@ -1577,9 +1572,7 @@ const handleTestConnection = async (profile?: ProviderProfile) => {
             : {}),
         })
       }
-      testLoading.value = false
-      testAbortController.value = null
-      testingProfileId.value = null
+      connectionTests.delete(id)
     }
   }
 }
