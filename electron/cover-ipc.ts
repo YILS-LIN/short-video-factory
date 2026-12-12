@@ -122,19 +122,12 @@ export function registerCoverIpc(trusted: (event: IpcMainInvokeEvent) => boolean
             : undefined,
           'cover',
         )
-        const result = await dialog.showSaveDialog(win, {
-          defaultPath: generateUniqueFileName(path.join(path.dirname(source), `${stem}.jpg`)),
-          filters: [{ name: 'JPEG', extensions: ['jpg', 'jpeg'] }],
-          properties: ['createDirectory'],
-        })
-        if (result.canceled || !result.filePath || abort.signal.aborted)
-          return { status: 'cancelled' }
-        const imagePath = /\.jpe?g$/i.test(result.filePath)
-          ? result.filePath
-          : `${result.filePath}.jpg`
-        tempDir = await fs.mkdtemp(path.join(path.dirname(imagePath), '.svf-cover-'))
+        const directory = path.dirname(source)
+        const imagePath = generateUniqueFileName(path.join(directory, `${stem}.jpg`))
+        tempDir = await fs.mkdtemp(path.join(directory, '.svf-cover-'))
         const tempImage = path.join(tempDir, 'cover.jpg')
         await fs.writeFile(tempImage, bytes)
+        if (abort.signal.aborted) return { status: 'cancelled' }
         await fs.copyFile(tempImage, imagePath, constants.COPYFILE_EXCL)
         if (input.includeIntro !== true) return { status: 'saved', imagePath }
         try {
