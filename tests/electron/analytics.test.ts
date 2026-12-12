@@ -76,6 +76,31 @@ describe('analytics event schema', () => {
       }),
     ).toEqual({})
   })
+
+  it('allows only preset IDs and fixed link types in provider events', () => {
+    for (const event of ['provider_picker_opened', 'provider_selected', 'provider_link_clicked']) {
+      expect(isAnalyticsEventName(event)).toBe(true)
+    }
+    expect(sanitizeAnalyticsData('provider_selected', { provider_id: 'custom' })).toEqual({
+      provider_id: 'custom',
+    })
+    expect(
+      sanitizeAnalyticsData('provider_link_clicked', {
+        provider_id: 'shengsuanyun',
+        link_type: 'api_key',
+        api_key: 'private secret',
+        url: 'https://example.com/private',
+        query: 'private text',
+        profile_name: 'private profile',
+      }),
+    ).toEqual({ provider_id: 'shengsuanyun', link_type: 'api_key' })
+    expect(
+      sanitizeAnalyticsData('provider_link_clicked', {
+        provider_id: 'https://example.com/private',
+        link_type: 'unrecognized',
+      }),
+    ).toEqual({})
+  })
 })
 
 describe('analytics local identity state', () => {

@@ -1,11 +1,16 @@
 import { defaultLlmConfig } from './config'
 import type { LlmConfig, LlmProtocol } from './types'
+import shengsuanIcon from '@/assets/providers/shengsuanyun.png'
 
 export interface ProviderPreset {
   id: string
   name: string
   nameZh?: string
   aliases?: string
+  iconUrl?: string
+  registrationUrl?: string
+  descriptionKey?: string
+  offer?: { labelKey: string; detailKey: string }
   apiUrl: string
   modelName: string
   suggestedModels?: readonly string[]
@@ -18,10 +23,18 @@ const shengsuan: ProviderPreset = {
   id: 'shengsuanyun',
   name: 'ShengsuanYun',
   nameZh: '胜算云',
+  iconUrl: shengsuanIcon,
+  registrationUrl: 'https://www.shengsuanyun.com/?from=short-video-factory',
+  descriptionKey: 'features.llm.config.shengsuanDescription',
+  offer: {
+    labelKey: 'features.llm.config.shengsuanOffer',
+    detailKey: 'features.llm.config.shengsuanOfferDetail',
+  },
   apiUrl: 'https://router.shengsuanyun.com/api/v1',
+  protocol: 'openai-compatible',
   modelName: 'deepseek/deepseek-v4-flash',
   suggestedModels: ['deepseek/deepseek-v4-flash', 'deepseek/deepseek-v4-pro'],
-  keysUrl: 'https://console.shengsuanyun.com/user/keys',
+  keysUrl: 'https://console.shengsuanyun.com/user/keys?from=short-video-factory',
   modelsUrl: 'https://lean.shengsuanyun.com/apidocs/guides/quick-start',
 }
 
@@ -281,9 +294,9 @@ const commonProviders: readonly ProviderPreset[] = [
   },
 ]
 
-export function getProviderGroups(demoEnabled: boolean) {
+export function getProviderGroups() {
   return {
-    partners: demoEnabled ? [shengsuan] : [],
+    partners: [shengsuan],
     common: commonProviders,
   }
 }

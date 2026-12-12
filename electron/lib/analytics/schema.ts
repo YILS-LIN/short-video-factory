@@ -145,6 +145,9 @@ const eventKeys: Record<AnalyticsEventName, readonly string[]> = {
     'duration_ms',
     'stop_reason',
   ],
+  provider_picker_opened: [],
+  provider_selected: ['provider_id'],
+  provider_link_clicked: ['provider_id', 'link_type'],
   provider_test_finished: [
     'operation_id',
     'outcome',
@@ -215,6 +218,15 @@ const allowedValues: Record<string, readonly string[]> = {
   ],
   outcome: ['success', 'failed', 'cancelled'],
   provider_category: ['openai', 'anthropic', 'compatible', 'custom', 'unknown'],
+  // Only shipped preset IDs and the generic custom entry may leave the app.
+  provider_id: [
+    'shengsuanyun', 'zhipu', 'deepseek', 'dashscope', 'ark', 'moonshot', 'minimax',
+    'stepfun', 'qianfan', 'hunyuan', 'huaweicloud', 'mimo', 'longcat', 'spark',
+    'openai', 'anthropic', 'gemini', 'xai', 'mistral', 'perplexity', 'siliconflow',
+    'modelscope', 'ppio', 'openrouter', 'aihubmix', 'groq', 'together', 'fireworks',
+    'nvidia', 'ollama', 'lmstudio', 'custom',
+  ],
+  link_type: ['registration', 'api_key', 'model_docs'],
   protocol: ['openai-compatible', 'openai-responses', 'anthropic-messages'],
   text_length_bucket: ['<100', '100–499', '500–999', '1000–1999', '≥2000'],
   stop_reason: ['completed', 'user_cancelled', 'generation_failed', 'unknown'],

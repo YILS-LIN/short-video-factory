@@ -84,6 +84,21 @@ AI Short Video Factory は、AI で短尺動画の制作を簡単にするオー
 
 <p align="right">(<a href="#readme-top">トップへ戻る</a>)</p>
 
+## 🤝 スポンサー
+
+本プロジェクトの継続的な開発を支援してくださるパートナーの皆さまに感謝します！
+
+### モデル連携パートナー
+
+<table width="100%">
+  <tr>
+    <td width="190" align="center"><a href="https://www.shengsuanyun.com/?from=short-video-factory"><img src="images/shengsuanyun-banner.png" alt="勝算雲（Shengsuan Yun）" width="175"></a></td>
+    <td><strong>勝算雲（Shengsuan Yun） · アプリ内蔵プロバイダー</strong><br>本プロジェクトをご支援いただき、ありがとうございます。勝算雲は、AI ネイティブなチーム向けのモデル API 統合プラットフォームです。Claude、ChatGPT、Gemini をはじめ、中国国内外の大規模言語モデルやマルチメディアモデルを、単一の API から従量課金で利用できます。リバースエンジニアリングやリソースの希薄化を行わず、コンプライアンスに準拠した API サービスを提供します。企業向けのカスタムゲートウェイでは、チームのコスト・権限管理、スマートルーティング、セキュリティ対策、BYOK による API キー管理に対応し、請求書の発行も可能です。<br><a href="https://www.shengsuanyun.com/?from=short-video-factory"><strong>新規登録で 5 人民元分のお試しクレジットを受け取る ↗</strong></a></td>
+  </tr>
+</table>
+
+<p align="right">(<a href="#readme-top">トップへ戻る</a>)</p>
+
 ## 🗺️ ロードマップ
 
 **このプロジェクトが気に入ったら、ぜひ Star をお願いします!**

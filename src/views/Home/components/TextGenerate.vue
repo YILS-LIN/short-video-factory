@@ -201,17 +201,6 @@
                                 :placeholder="defaultProfileName(config, editingProviderId)"
                                 hide-details
                               />
-                              <v-alert
-                                v-if="
-                                  selectedProvider &&
-                                  providerGroups.partners.includes(selectedProvider)
-                                "
-                                density="compact"
-                                variant="tonal"
-                                type="info"
-                              >
-                                {{ t('features.llm.config.partnerPreview') }}
-                              </v-alert>
                               <v-text-field
                                 v-model="config.apiKey"
                                 hide-details
@@ -221,16 +210,33 @@
                                 clearable
                                 @click:append-inner="showApiKey = !showApiKey"
                               />
-                              <v-btn
-                                v-if="selectedProvider?.keysUrl"
-                                class="self-start"
-                                size="small"
-                                variant="text"
-                                append-icon="mdi-open-in-new"
-                                @click="openProviderLink(selectedProvider.keysUrl)"
-                              >
-                                {{ t('features.llm.config.getApiKey') }}
-                              </v-btn>
+                               <div
+                                 v-if="selectedProvider?.registrationUrl || selectedProvider?.keysUrl"
+                                 class="flex flex-wrap gap-1"
+                               >
+                                 <v-btn
+                                   v-if="selectedProvider.registrationUrl"
+                                   size="small"
+                                   variant="text"
+                                   append-icon="mdi-open-in-new"
+                                    @click="openProviderLink(selectedProvider.registrationUrl, 'registration')"
+                                 >
+                                    {{ isShengsuanProvider ? '① ' : '' }}{{
+                                      t('features.llm.config.registerProvider')
+                                    }}
+                                 </v-btn>
+                                 <v-btn
+                                   v-if="selectedProvider.keysUrl"
+                                   size="small"
+                                   variant="text"
+                                   append-icon="mdi-open-in-new"
+                                    @click="openProviderLink(selectedProvider.keysUrl, 'api_key')"
+                                 >
+                                    {{ isShengsuanProvider ? '② ' : '' }}{{
+                                      t('features.llm.config.getApiKey')
+                                    }}
+                                 </v-btn>
+                               </div>
                               <div class="provider-profile-bar provider-model-heading">
                                 <h4>{{ t('features.llm.config.providerModelList') }}</h4>
                                 <v-btn
@@ -327,7 +333,7 @@
                                   size="small"
                                   variant="text"
                                   append-icon="mdi-open-in-new"
-                                  @click="openProviderLink(selectedProvider.modelsUrl)"
+                                  @click="openProviderLink(selectedProvider.modelsUrl, 'model_docs')"
                                 >
                                   {{ t('features.llm.config.providerModels') }}
                                 </v-btn>
@@ -758,6 +764,7 @@ import {
 import { useAppStore } from '@/store'
 import type { GenerationUsageSummary } from '~/electron/analytics-types'
 import { createAnalyticsOperationId, trackAnalytics } from '@/lib/analytics'
+import type { ProviderLinkType } from '~/electron/analytics-types'
 
 type ConfigTab = 'connection' | 'copywriting'
 
@@ -838,7 +845,7 @@ const requestUrlHint = computed(() => getRequestUrlHint(normalizedConfig.value))
 const requestUrlIssue = computed(() =>
   normalizedConfig.value.apiUrl ? getRequestUrlIssue(normalizedConfig.value) : undefined,
 )
-const providerGroups = getProviderGroups(import.meta.env.VITE_PROVIDER_PARTNER_DEMO === 'true')
+const providerGroups = getProviderGroups()
 const availableProviders = [...providerGroups.partners, ...providerGroups.common]
 const selectedProfile = computed(() =>
   appStore.providerProfiles.find(({ id }) => id === selectedProfileId.value),
@@ -886,6 +893,7 @@ const editorTitle = computed(() => {
 const selectedProvider = computed(() =>
   availableProviders.find((preset) => matchesProvider(config.value, preset)),
 )
+const isShengsuanProvider = computed(() => selectedProvider.value?.id === 'shengsuanyun')
 const isOfficialFreeModel = (model: string) =>
   selectedProvider.value?.id === 'zhipu' &&
   (selectedProvider.value.suggestedModels?.includes(model.toLowerCase()) ?? false)
@@ -1034,6 +1042,7 @@ const moveProviderWithKeyboard = async (id: string, offset: -1 | 1) => {
   handle?.focus()
 }
 const openProviderPicker = () => {
+  trackAnalytics('provider_picker_opened')
   providerQuery.value = ''
   providerScrollTop.value = 0
   providerPage.value = 'choose'
@@ -1041,6 +1050,7 @@ const openProviderPicker = () => {
 const selectProvider = (id: string) => {
   const preset = availableProviders.find((provider) => provider.id === id)
   if (!preset && id !== 'custom') return
+  trackAnalytics('provider_selected', { provider_id: id })
   editingProviderId.value = null
   config.value = applyProviderPreset(defaultLlmConfig(), preset)
   profileName.value = preset ? defaultProfileName(config.value) : ''
@@ -1067,7 +1077,11 @@ const backToProviderPicker = () => {
   returnToProviders()
   providerPage.value = 'choose'
 }
-const openProviderLink = (url: string) => {
+const openProviderLink = (url: string, linkType: ProviderLinkType) => {
+  const provider = selectedProvider.value
+  if (provider) {
+    trackAnalytics('provider_link_clicked', { provider_id: provider.id, link_type: linkType })
+  }
   void window.electron.openExternal({ url }).catch((error) => {
     console.error('Failed to open external link:', error)
     toast.error(t('features.llm.config.providerLinkFailed'))

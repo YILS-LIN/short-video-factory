@@ -84,6 +84,21 @@ Visit the [official documentation](https://short-video-factory.yils.blog) for th
 
 <p align="right">(<a href="#readme-top">Back to top</a>)</p>
 
+## 🤝 Sponsors
+
+Thanks to the following partners for supporting the ongoing development of this project!
+
+### Model Integration Partners
+
+<table width="100%">
+  <tr>
+    <td width="190" align="center"><a href="https://www.shengsuanyun.com/?from=short-video-factory"><img src="images/shengsuanyun-banner.png" alt="Shengsuan Yun" width="175"></a></td>
+    <td><strong>Shengsuan Yun (胜算云) · Built-in provider</strong><br>Thanks to Shengsuan Yun for sponsoring this project! Shengsuan Yun is a model API platform for AI-native teams. It provides unified, pay-as-you-go access to language models from China and around the world, including Claude, ChatGPT, and Gemini, as well as multimedia models. It provides compliant API access without reverse engineering or resource dilution. Its custom enterprise gateway offers team cost and permission management, smart routing, security controls, and BYOK key hosting. Invoicing is also available.<br><a href="https://www.shengsuanyun.com/?from=short-video-factory"><strong>New users: sign up for ¥5 in trial credits ↗</strong></a></td>
+  </tr>
+</table>
+
+<p align="right">(<a href="#readme-top">Back to top</a>)</p>
+
 ## 🗺️ Roadmap
 
 **If you like this project, please give it a Star!**
