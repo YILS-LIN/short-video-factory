@@ -4,6 +4,64 @@ All significant changes to this project will be recorded in this file.
 
 此项目的所有显著更改都将记录在此文件中。
 
+## [v1.5.0] - 2026-12-12
+
+<!-- i18n:en:start -->
+
+### Video Cover Editor
+
+- Create a cover from the first frame or drag the timeline to pick a shot and fine-tune it with the arrow keys
+- Add multiple text layers and adjust the font size, color, outline and position of each layer
+- Export a cover image on its own or also save a new MP4 that shows the cover for about 0.1 seconds at the start. Both files go beside the original video, which stays intact
+
+### AI Models
+
+- Search 30+ provider presets, including DeepSeek, Qwen, Doubao, GLM, Kimi, OpenAI and Gemini, with shortcuts to sign up, get API keys and check model documentation
+- Generate scripts with locally hosted models using the Ollama and LM Studio presets
+- Fetch available models directly from supported providers or enter a model ID manually
+- Save multiple configurations, add custom endpoints, drag providers to reorder them and switch models without re-entering credentials
+- Test multiple provider connections in parallel and review each result separately
+
+### Network Proxy
+
+- Choose a direct connection, the system proxy or a custom proxy for AI requests, speech synthesis, update checks and announcements
+- Use username and password authentication and test the proxy before saving, with separate diagnostics for connection, authentication and certificate errors
+
+### Fixed & Optimized
+
+- Fix full-screen playback and unify video preview styling and control labels across languages
+- Prevent accidental dialog dismissal when clicking the backdrop
+- Improve the layout of the multilingual README files
+<!-- i18n:en:end -->
+
+<!-- i18n:zh-CN:start -->
+
+### 视频封面编辑器
+
+- 直接从视频中选取封面画面，可一键选取首帧，也可拖动时间轴选帧，再用方向键微调
+- 支持添加多层文字，分别调整字号、颜色、描边和位置
+- 可单独导出封面图片，也可同时另存一份在片头展示约 0.1 秒封面的 MP4 视频。图片和新视频都保存在原视频所在文件夹，原视频保持不变
+
+### AI 模型管理
+
+- 内置 30+ AI 供应商预设，支持搜索 DeepSeek、通义千问、豆包、智谱、Kimi、OpenAI、Gemini 等服务，并提供注册、获取 API Key 和查看模型说明的快捷入口
+- 新增 Ollama 和 LM Studio 预设，可使用本地部署的大模型生成文案
+- 支持从供应商接口获取可用模型列表，也可手动输入模型 ID
+- 支持保存多套配置、自定义接口地址和拖拽排序，切换模型时无需重复填写密钥
+- 支持同时测试多个供应商的连接，分别查看测试结果
+
+### 网络代理
+
+- 支持直连、系统代理和自定义代理三种模式，统一管理 AI 模型请求、语音合成、更新检查和公告的网络连接
+- 自定义代理支持用户名和密码认证，可在保存前测试连接，区分网络不通、认证失败和证书异常等问题
+
+### 修复与优化
+
+- 修复视频预览全屏播放问题，统一预览样式和播放控件的多语言文案
+- 避免误点背景关闭弹窗
+- 优化多语言 README 排版
+<!-- i18n:zh-CN:end -->
+
 ## [v1.4.1] - 2026-11-20
 
 <!-- i18n:en:start -->
