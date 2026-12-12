@@ -67,6 +67,9 @@ setupRendererConsoleLogging()
 const vuetify = createVuetify({
   components,
   directives,
+  defaults: {
+    VDialog: { persistent: true },
+  },
   theme: {
     themes: {
       light: {

@@ -29,7 +29,7 @@
             </template>
             {{ t('common.buttons.stop') }}
           </v-btn>
-          <v-dialog v-model="configDialogShow" max-width="680" persistent scrollable>
+          <v-dialog v-model="configDialogShow" max-width="680" scrollable>
             <template #activator="{ props: activatorProps }">
               <v-btn v-bind="activatorProps" :disabled="providerControlsDisabled">{{
                 t('common.buttons.config')
@@ -164,7 +164,6 @@
                     <v-dialog
                       :model-value="providerPage !== 'list'"
                       max-width="620"
-                      persistent
                       scrollable
                     >
                       <v-card class="llm-config-card provider-dialog-card">

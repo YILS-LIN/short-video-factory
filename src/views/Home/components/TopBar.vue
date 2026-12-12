@@ -101,7 +101,7 @@
       :notices="matchedNotices"
     />
 
-    <v-dialog :model-value="!!diagnosticsExportPhase" persistent width="360">
+    <v-dialog :model-value="!!diagnosticsExportPhase" width="360">
       <v-card class="diagnostics-progress-card px-6 py-5">
         <div class="text-center text-body-1 font-weight-medium">
           {{

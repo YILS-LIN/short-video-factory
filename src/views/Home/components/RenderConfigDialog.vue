@@ -1,5 +1,5 @@
 <template>
-  <v-dialog v-model="open" max-width="1040" scrollable persistent>
+  <v-dialog v-model="open" max-width="1040" scrollable>
     <v-card :title="t('dialogs.renderConfig')" prepend-icon="mdi-movie-cog-outline">
       <v-card-text class="config-body">
         <div class="config-preview">

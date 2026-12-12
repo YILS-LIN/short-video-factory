@@ -49,7 +49,6 @@
       v-model="dialogOpen"
       width="460"
       max-width="calc(100vw - 24px)"
-      :persistent="busy"
       :aria-label="t('networkProxy.customTitle')"
     >
       <v-card rounded="lg">
