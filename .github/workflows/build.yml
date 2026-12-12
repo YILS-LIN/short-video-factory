@@ -1,6 +1,12 @@
 name: Build and Release
 
 on:
+  workflow_dispatch:
+    inputs:
+      tag:
+        description: Existing release tag to rebuild (vX.Y.Z)
+        required: true
+        type: string
   push:
     tags:
       - 'v*'
@@ -9,7 +15,7 @@ permissions:
   contents: read
 
 concurrency:
-  group: release-${{ github.ref }}
+  group: release-${{ inputs.tag || github.ref_name }}
   cancel-in-progress: false
 
 jobs:
@@ -26,6 +32,8 @@ jobs:
     steps:
       - name: Check out Git repository
         uses: actions/checkout@v4
+        with:
+          ref: ${{ inputs.tag && format('refs/tags/{0}', inputs.tag) || github.sha }}
 
       - name: Install Node.js
         uses: actions/setup-node@v4
@@ -35,7 +43,7 @@ jobs:
       - name: Install Dependencies
         run: |
           npm install -g pnpm@10.12.4
-          pnpm install
+          pnpm install --frozen-lockfile --registry=https://registry.npmjs.org/
 
       # MacOS Build
       - name: Build MacOS
@@ -84,6 +92,8 @@ jobs:
       contents: write
     steps:
       - uses: actions/checkout@v4
+        with:
+          ref: ${{ inputs.tag && format('refs/tags/{0}', inputs.tag) || github.sha }}
       - uses: actions/setup-node@v4
         with:
           node-version: '22.17.0'
@@ -93,8 +103,9 @@ jobs:
           path: release-artifacts
           merge-multiple: true
       - name: Validate, upload and publish complete release
-        run: node scripts/publish-release.mjs
+        run: GITHUB_REF_NAME="$RELEASE_TAG" node scripts/publish-release.mjs
         env:
+          RELEASE_TAG: ${{ inputs.tag || github.ref_name }}
           GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
       - name: Trigger documentation deployment
         env:
