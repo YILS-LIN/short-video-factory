@@ -1,0 +1,24 @@
+$track: #f1f1f1;
+$thumb: #9e9e9e;
+$active: #555;
+
+::-webkit-scrollbar {
+  width: 10px;
+  height: 10px;
+
+  &-track {
+    background: $track;
+    border-radius: 10px;
+  }
+
+  &-thumb {
+    background: $thumb;
+    border-radius: 10px;
+    border: 2px solid $track;
+
+    &:hover,
+    &:active {
+      background: $active;
+    }
+  }
+}

@@ -160,7 +160,9 @@ onBeforeUnmount(() => {
 })
 </script>
 
-<style scoped>
+<style scoped lang="scss">
+@use '../assets/preview-frame';
+
 .preview {
   min-width: 0;
   display: flex;
@@ -168,28 +170,18 @@ onBeforeUnmount(() => {
   height: 100%;
 }
 .preview-stage {
+  @include preview-frame.frame;
   flex: 1;
   min-height: 80px;
-  display: flex;
-  align-items: center;
-  justify-content: center;
-  position: relative;
-  overflow: hidden;
-  padding: 12px;
-  background: rgba(var(--v-theme-on-surface), 0.08);
-  border: 1px solid rgba(var(--v-border-color), var(--v-border-opacity));
-  border-radius: 8px;
 }
 .preview-stage img {
+  @include preview-frame.artwork;
   max-width: 100%;
   max-height: 100%;
   width: auto;
   height: auto;
   object-fit: contain;
   min-height: 0;
-  border: 1px solid rgba(255, 255, 255, 0.24);
-  border-radius: 6px;
-  box-shadow: 0 3px 12px rgba(0, 0, 0, 0.24);
 }
 .preview-loading {
   position: absolute;

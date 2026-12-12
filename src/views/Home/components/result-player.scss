@@ -1,0 +1,80 @@
+@use '../../../assets/preview-frame';
+@use '../../../assets/scrollbar';
+
+.media-container {
+  --media-popover: #29292e;
+  scrollbar-width: auto;
+  scrollbar-color: auto;
+}
+
+.media-time-slider-preview-content {
+  background: var(--media-popover);
+  color: var(--media-popover-foreground);
+  border-radius: 6px;
+  padding: 4px 8px;
+  white-space: nowrap;
+}
+
+/* 让不支持 color-mix 的 Electron 也能区分底轨、缓冲和已播放区域。 */
+.media-slider-track::before {
+  background-color: scrollbar.$active;
+}
+
+.media-slider-buffer::before {
+  background-color: scrollbar.$thumb;
+}
+
+.media-slider-fill::before {
+  background-color: scrollbar.$track;
+}
+
+.media-time-slider-thumb {
+  opacity: 1;
+}
+
+/* 全屏由 Video.js 的 media-container 接管，保留默认的黑底、居中和悬浮控件。 */
+.media-container:not(:fullscreen) {
+  --media-controls-before-start: visible;
+  height: auto;
+  background: transparent;
+  border-radius: 0;
+}
+
+.media-container:not(:fullscreen)::after,
+.media-container:not(:fullscreen) .video-controls-backdrop {
+  display: none;
+}
+
+.media-container:not(:fullscreen) > slot {
+  @include preview-frame.frame;
+}
+
+.media-container:not(:fullscreen) > slot::slotted(video) {
+  @include preview-frame.video(51vh);
+}
+
+/* 窄屏皮肤默认把次要控件移到画面右上角，预览时统一收回下方工具栏。 */
+.media-container:not(:fullscreen) .video-controls-content {
+  display: flex;
+  align-items: center;
+  margin-top: 12px;
+  background: #29292e;
+  color: white;
+  border-radius: 8px;
+}
+
+.media-container:not(:fullscreen) .video-controls-content,
+.media-container:not(:fullscreen) .video-controls-content :is(.video-controls-primary, .video-controls-secondary) {
+  position: relative;
+  inset: auto;
+  visibility: visible;
+  opacity: 1;
+  pointer-events: auto;
+  translate: none;
+  scale: none;
+  filter: none;
+}
+
+.media-container:not(:fullscreen) .video-controls-content :is(.video-controls-primary, .video-controls-secondary) {
+  display: contents;
+}

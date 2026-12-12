@@ -136,7 +136,7 @@ export default defineConfig(({ mode, command }) => {
       vue({
         template: {
           compilerOptions: {
-            isCustomElement: (tag) => ['video-player', 'video-skin'].includes(tag),
+            isCustomElement: (tag) => ['media-i18n', 'video-player', 'video-skin'].includes(tag),
           },
         },
       }),

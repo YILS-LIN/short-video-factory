@@ -1,7 +1,6 @@
 <template>
   <v-dialog
     :model-value="Boolean(source)"
-    :persistent="saving"
     :max-width="stage === 'text' ? 1040 : stage === 'pick' ? 700 : 560"
     scrollable
     :aria-label="t(stage === 'preview' ? 'cover.completed' : 'cover.editor')"
@@ -15,22 +14,26 @@
       <v-card-text class="cover-body">
         <div class="file-name" data-testid="cover-source-name">{{ source.name }}</div>
         <div v-if="stage === 'preview'">
-          <video-player
-            class="result-player"
-            data-testid="cover-result-player"
-            :lang="i18next.resolvedLanguage"
-          >
-            <video-skin>
-              <video
-                ref="video"
-                :src="source.url"
-                playsinline
-                preload="auto"
-                data-testid="cover-video"
-                @error="mediaError = true"
-              />
-            </video-skin>
-          </video-player>
+          <div v-if="videoInfo" class="video-info">
+            {{ videoInfo.width }} × {{ videoInfo.height }} · {{ videoInfo.ratio }}
+            <template v-if="videoInfo.time"> · {{ videoInfo.time }}</template>
+          </div>
+          <media-i18n :lang="i18next.resolvedLanguage">
+            <video-player class="result-player" data-testid="cover-result-player">
+              <video-skin v-preview-skin :style="{ '--preview-ratio': videoInfo?.aspect }">
+                <video
+                  ref="video"
+                  :src="source.url"
+                  playsinline
+                  preload="auto"
+                  data-testid="cover-video"
+                  @loadedmetadata="readVideoInfo"
+                  @durationchange="readVideoInfo"
+                  @error="mediaError = true"
+                />
+              </video-skin>
+            </video-player>
+          </media-i18n>
           <v-alert v-if="mediaError" class="mt-2" type="warning" density="compact" variant="tonal">
             {{ t('cover.unsupported') }}
           </v-alert>
@@ -324,9 +327,12 @@
 
 <script setup lang="ts">
 import { computed, nextTick, onBeforeUnmount, ref, shallowRef, watch } from 'vue'
+import '@videojs/html/i18n'
 import '@videojs/html/i18n/locales/zh-CN/register'
 import '@videojs/html/video/player'
 import '@videojs/html/video/skin'
+import previewSkinCss from './result-player.scss?inline'
+import { formatTime } from './cover-frames'
 import VideoFramePicker from './VideoFramePicker.vue'
 import { useTranslation } from 'i18next-vue'
 import { startCoverAnalytics } from '@/lib/cover-analytics'
@@ -342,6 +348,37 @@ const emit = defineEmits<{ (e: 'close'): void }>()
 const { t, i18next } = useTranslation()
 const stage = ref<'preview' | 'pick' | 'text'>('preview')
 const video = ref<HTMLVideoElement>()
+const videoInfo = ref<{ width: number; height: number; aspect: number; ratio: string; time: string }>()
+function readVideoInfo() {
+  if (!video.value) return
+  const { videoWidth: width, videoHeight: height, duration } = video.value
+  if (!width || !height) return
+  let a = width
+  let b = height
+  while (b) [a, b] = [b, a % b]
+  videoInfo.value = {
+    width,
+    height,
+    aspect: width / height,
+    ratio: `${width / a}:${height / a}`,
+    time: Number.isFinite(duration) ? formatTime(duration, false) : '',
+  }
+}
+
+// Video.js 的画面插槽和控制栏位于同一个 Shadow Root，仅调整当前导出预览。
+const vPreviewSkin = {
+  mounted(skin: HTMLElement) {
+    const root = skin.shadowRoot
+    if (!root) return
+    const duration = root.querySelector('media-time[type="remaining"]')
+    duration?.removeAttribute('toggle')
+    duration?.setAttribute('type', 'duration')
+    duration?.classList.replace('media-time-toggle', 'media-time-value')
+    const style = document.createElement('style')
+    style.textContent = previewSkinCss
+    root.append(style)
+  },
+}
 const picker = ref<InstanceType<typeof VideoFramePicker>>()
 const frameReady = ref(false)
 const captureFailed = ref(false)
@@ -423,6 +460,7 @@ watch(
     frame.value = undefined
     output.value = undefined
     mediaError.value = false
+    videoInfo.value = undefined
     frameReady.value = false
     captureFailed.value = false
     selectionTime.value = 0
@@ -603,7 +641,9 @@ async function save() {
 }
 </script>
 
-<style scoped>
+<style scoped lang="scss">
+@use '../../../assets/preview-frame';
+
 .cover-actions {
   gap: 8px;
 }
@@ -642,20 +682,11 @@ async function save() {
   gap: 24px;
   height: min(620px, 66vh);
 }
-.result-player {
-  display: block;
-  overflow: hidden;
-  background: #15151b;
-  border-radius: 8px;
-}
-/* Let the outer preview frame own the radius; don't clip the video twice. */
-.result-player video-skin {
-  --media-border-radius: 0px;
-}
-.result-player video {
-  display: block;
-  width: 100%;
-  max-height: 51vh;
+.video-info {
+  margin: -4px 0 12px;
+  color: rgba(var(--v-theme-on-surface), 0.65);
+  font-size: 13px;
+  font-variant-numeric: tabular-nums;
 }
 .layer-header,
 .layer-heading {
@@ -673,26 +704,16 @@ async function save() {
   overflow-y: auto;
 }
 .cover-preview {
-  display: flex;
-  align-items: center;
-  justify-content: center;
-  position: relative;
+  @include preview-frame.frame;
   flex: 1 0 145px;
-  overflow: hidden;
-  padding: 12px;
-  background: rgba(var(--v-theme-on-surface), 0.08);
-  border: 1px solid rgba(var(--v-border-color), var(--v-border-opacity));
-  border-radius: 8px;
 }
 .cover-preview img {
+  @include preview-frame.artwork;
   max-width: 100%;
   max-height: 100%;
   width: auto;
   height: auto;
   object-fit: contain;
-  border: 1px solid rgba(255, 255, 255, 0.24);
-  border-radius: 6px;
-  box-shadow: 0 3px 12px rgba(0, 0, 0, 0.24);
 }
 .edit-panel {
   display: flex;

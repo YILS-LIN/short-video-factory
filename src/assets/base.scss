@@ -1,3 +1,5 @@
+@use 'scrollbar';
+
 html,
 body {
   margin: 0;
@@ -31,30 +33,5 @@ body {
     flex: 1 1 auto;
     min-height: 0;
     overflow-y: auto;
-  }
-}
-
-/* 滚动条样式 */
-::-webkit-scrollbar {
-  width: 10px; /* 垂直滚动条宽度 */
-  height: 10px; /* 水平滚动条高度 */
-
-  &-track {
-    background: #f1f1f1; /* 轨道背景色 */
-    border-radius: 10px;
-  }
-
-  &-thumb {
-    background: #9e9e9e; /* 滑块背景色 */
-    border-radius: 10px;
-    border: 2px solid #f1f1f1; /* 滑块内边距效果 */
-
-    &:hover {
-      background: #555;
-    }
-
-    &:active {
-      background: #555;
-    }
   }
 }

@@ -1,17 +1,20 @@
 <template>
   <div class="frame-picker">
-    <video
-      ref="video"
-      :src="src"
-      playsinline
-      preload="auto"
-      disablepictureinpicture
-      class="frame-video"
-      data-testid="cover-video"
-      @loadeddata="mediaReady"
-      @seeked="settle"
-      @error="failed = true"
-    />
+    <div class="frame-preview">
+      <video
+        ref="video"
+        :src="src"
+        playsinline
+        preload="auto"
+        disablepictureinpicture
+        class="frame-video"
+        :style="{ '--preview-ratio': videoAspect }"
+        data-testid="cover-video"
+        @loadeddata="mediaReady"
+        @seeked="settle"
+        @error="failed = true"
+      />
+    </div>
     <v-alert v-if="failed" class="mt-2" type="warning" density="compact" variant="tonal">
       {{ t('cover.unsupported') }}
     </v-alert>
@@ -80,6 +83,7 @@ const ready = ref(false)
 const pending = ref(false)
 const failed = ref(false)
 const duration = ref(0)
+const videoAspect = ref<number>()
 const playhead = ref(0)
 const count = ref(10)
 const thumbnails = ref<string[]>([])
@@ -106,6 +110,7 @@ watch(playhead, (value) => emit('position', value))
 function mediaReady() {
   const el = video.value
   if (!el || ready.value) return
+  if (el.videoWidth && el.videoHeight) videoAspect.value = el.videoWidth / el.videoHeight
   duration.value = Number.isFinite(el.duration) ? el.duration : 0
   ready.value = true
   if (props.initialTime) seekTo(props.initialTime)
@@ -182,13 +187,15 @@ onBeforeUnmount(() => {
 })
 </script>
 
-<style scoped>
+<style scoped lang="scss">
+@use '../../../assets/preview-frame';
+
+.frame-preview {
+  @include preview-frame.frame;
+}
 .frame-video {
+  @include preview-frame.video(49vh);
   display: block;
-  width: 100%;
-  max-height: 49vh;
-  background: #15151b;
-  border-radius: 8px;
 }
 .frame-heading,
 .frame-actions,
