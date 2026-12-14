@@ -32,7 +32,7 @@ const shengsuan: ProviderPreset = {
   name: 'ShengsuanYun',
   nameZh: '胜算云',
   iconUrl: shengsuanIcon,
-  registrationUrl: 'https://www.shengsuanyun.com/?from=short-video-factory',
+  registrationUrl: 'https://www.shengsuanyun.com/?from=dbx',
   descriptionKey: 'features.llm.config.shengsuanDescription',
   offer: {
     labelKey: 'features.llm.config.shengsuanOffer',
@@ -42,7 +42,7 @@ const shengsuan: ProviderPreset = {
   protocol: 'openai-compatible',
   modelName: 'deepseek/deepseek-v4-flash',
   suggestedModels: ['deepseek/deepseek-v4-flash', 'deepseek/deepseek-v4-pro'],
-  keysUrl: 'https://console.shengsuanyun.com/user/keys?from=short-video-factory',
+  keysUrl: 'https://console.shengsuanyun.com/user/keys?from=dbx',
   modelsUrl: 'https://lean.shengsuanyun.com/apidocs/guides/quick-start',
 }
 

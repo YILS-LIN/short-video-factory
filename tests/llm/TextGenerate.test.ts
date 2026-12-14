@@ -593,10 +593,10 @@ describe('TextGenerate configuration and request lifecycle', () => {
         ]),
       )
       expect(openExternal).toHaveBeenNthCalledWith(1, {
-        url: 'https://www.shengsuanyun.com/?from=short-video-factory',
+        url: 'https://www.shengsuanyun.com/?from=dbx',
       })
       expect(openExternal).toHaveBeenNthCalledWith(2, {
-        url: 'https://console.shengsuanyun.com/user/keys?from=short-video-factory',
+        url: 'https://console.shengsuanyun.com/user/keys?from=dbx',
       })
       expect(openExternal).toHaveBeenNthCalledWith(3, {
         url: 'https://lean.shengsuanyun.com/apidocs/guides/quick-start',
