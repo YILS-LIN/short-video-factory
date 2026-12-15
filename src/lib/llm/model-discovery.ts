@@ -1,6 +1,6 @@
 import { getCustomHeaderIssue } from './config'
 import { normalizeModelIds } from './provider-profiles'
-import { getRequestUrlIssue } from './providers'
+import { buildProviderRequestHeaders, getRequestUrlIssue } from './providers'
 import { llmFetch } from './network-fetch'
 import type { LlmConfig } from './types'
 
@@ -13,7 +13,9 @@ export async function discoverProviderModels(config: LlmConfig, signal: AbortSig
     throw new Error('Invalid model catalog configuration')
   }
   const headers = new Headers()
-  for (const { name, value } of config.customHeaders) headers.set(name.trim(), value)
+  for (const [name, value] of Object.entries(buildProviderRequestHeaders(config))) {
+    headers.set(name, value)
+  }
   if (config.protocol === 'anthropic-messages') {
     headers.set('anthropic-version', '2023-06-01')
     if (config.apiKey && config.anthropicAuthMode === 'api-key')
