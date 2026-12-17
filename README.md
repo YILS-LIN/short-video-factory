@@ -94,8 +94,8 @@
 
 <table width="100%">
   <tr>
-    <td width="190" align="center"><a href="https://www.shengsuanyun.com/?from=dbx"><img src="images/shengsuanyun-banner.png" alt="胜算云 · AI 超级工厂" width="175"></a></td>
-    <td><strong>胜算云 · 软件内置</strong><br>感谢胜算云对本项目的赞助！胜算云是面向 AI 原生团队的模型 API 聚合平台，汇集 Claude、ChatGPT、Gemini 等海内外大语言模型及多媒体模型，支持统一接入与按量调用。平台坚持合规 API 服务，杜绝逆向工程和资源稀释。此外，平台提供企业级定制网关，包括团队成本与权限管理、智能路由、安全防护及 BYOK 密钥托管，并提供发票服务。<br><a href="https://www.shengsuanyun.com/?from=dbx"><strong>新用户注册领取 5 元体验额度 ↗</strong></a></td>
+    <td width="190" align="center"><a href="https://www.shengsuanyun.com/?from=short-video-factory"><img src="images/shengsuanyun-banner.png" alt="胜算云 · AI 超级工厂" width="175"></a></td>
+    <td><strong>胜算云 · 软件内置</strong><br>感谢胜算云对本项目的赞助！胜算云是面向 AI 原生团队的模型 API 聚合平台，汇集 Claude、ChatGPT、Gemini 等海内外大语言模型及多媒体模型，支持统一接入与按量调用。平台坚持合规 API 服务，杜绝逆向工程和资源稀释。此外，平台提供企业级定制网关，包括团队成本与权限管理、智能路由、安全防护及 BYOK 密钥托管，并提供发票服务。<br><a href="https://www.shengsuanyun.com/?from=short-video-factory"><strong>新用户注册领取 5 元体验额度 ↗</strong></a></td>
   </tr>
 </table>
 
