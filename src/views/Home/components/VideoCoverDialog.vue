@@ -92,24 +92,65 @@
           <section class="edit-panel" :aria-label="t('cover.layers')">
             <div class="layer-header">
               <strong>{{ t('cover.layers') }}</strong>
-              <v-btn
-                :disabled="saving || layers.length >= 6"
-                variant="text"
-                color="primary"
-                prepend-icon="mdi-plus"
-                data-testid="cover-add-text"
-                @click="addLayer()"
-                >{{ t('cover.addText') }}</v-btn
-              >
+              <div class="layer-header-actions">
+                <v-btn
+                  :disabled="saving || isDefaultDesign"
+                  variant="text"
+                  prepend-icon="mdi-restore"
+                  data-testid="cover-reset-design"
+                  @click="resetDialog = true"
+                  >{{ t('cover.resetDesign') }}</v-btn
+                >
+                <v-btn
+                  :disabled="saving || layers.length >= MAX_COVER_LAYERS"
+                  variant="text"
+                  color="primary"
+                  prepend-icon="mdi-plus"
+                  data-testid="cover-add-text"
+                  @click="addLayer()"
+                  >{{ t('cover.addText') }}</v-btn
+                >
+              </div>
             </div>
-            <div ref="layerList" class="layer-list" data-testid="cover-layer-list">
+            <p v-if="designRestored" class="design-restored" role="status">
+              {{ t('cover.designRestored') }}
+            </p>
+            <div
+              ref="layerList"
+              class="layer-list"
+              data-testid="cover-layer-list"
+              @dragover="trackLayerDrag"
+              @dragleave="leaveLayerList"
+              @drop="dropLayer"
+            >
               <div
                 v-for="(layer, i) in layers"
                 :key="layer.id"
                 class="layer"
+                :class="{
+                  'layer-dragging': draggedId === layer.id,
+                  'layer-drop-before': dropHint?.id === layer.id && dropHint.side === 'before',
+                  'layer-drop-after': dropHint?.id === layer.id && dropHint.side === 'after',
+                }"
                 :data-layer="layer.id"
               >
                 <div class="layer-heading">
+                  <button
+                    v-if="layers.length > 1"
+                    type="button"
+                    class="layer-drag-handle"
+                    :draggable="!saving"
+                    :disabled="saving"
+                    :aria-label="t('cover.reorderLayer')"
+                    :title="t('cover.reorderLayer')"
+                    data-testid="cover-drag-handle"
+                    @dragstart="startLayerDrag($event, layer.id)"
+                    @dragend="clearLayerDrag"
+                    @keydown.up.prevent="moveLayerByKey(layer.id, -1)"
+                    @keydown.down.prevent="moveLayerByKey(layer.id, 1)"
+                  >
+                    <v-icon icon="mdi-drag-vertical" size="20" />
+                  </button>
                   <button
                     type="button"
                     class="layer-toggle"
@@ -322,6 +363,25 @@
         </div>
       </v-card-actions>
     </v-card>
+    <v-dialog v-model="resetDialog" max-width="400" :aria-label="t('cover.resetTitle')">
+      <v-card :title="t('cover.resetTitle')">
+        <v-card-text>{{ t('cover.resetDescription') }}</v-card-text>
+        <v-card-actions>
+          <v-spacer />
+          <v-btn variant="text" @click="resetDialog = false">{{
+            t('common.buttons.cancel')
+          }}</v-btn>
+          <v-btn
+            color="primary"
+            variant="text"
+            data-testid="cover-confirm-reset"
+            @click="resetDesign"
+          >
+            {{ t('cover.resetDesign') }}
+          </v-btn>
+        </v-card-actions>
+      </v-card>
+    </v-dialog>
   </v-dialog>
 </template>
 
@@ -336,6 +396,12 @@ import { formatTime } from './cover-frames'
 import VideoFramePicker from './VideoFramePicker.vue'
 import { useTranslation } from 'i18next-vue'
 import { startCoverAnalytics } from '@/lib/cover-analytics'
+import {
+  MAX_COVER_LAYERS,
+  moveCoverLayer,
+  readCoverDesign,
+  rememberCoverDesign,
+} from '@/lib/cover-design-memory'
 import type { CoverSource } from '~/electron/cover-types'
 import {
   composeCover,
@@ -348,7 +414,13 @@ const emit = defineEmits<{ (e: 'close'): void }>()
 const { t, i18next } = useTranslation()
 const stage = ref<'preview' | 'pick' | 'text'>('preview')
 const video = ref<HTMLVideoElement>()
-const videoInfo = ref<{ width: number; height: number; aspect: number; ratio: string; time: string }>()
+const videoInfo = ref<{
+  width: number
+  height: number
+  aspect: number
+  ratio: string
+  time: string
+}>()
 function readVideoInfo() {
   if (!video.value) return
   const { videoWidth: width, videoHeight: height, duration } = video.value
@@ -398,6 +470,24 @@ const clipped = ref(false)
 const feedback = ref<{ type: 'error' | 'success' | 'warning'; message: string }>()
 const exported = ref(false)
 const exportedFolder = ref('')
+const resetDialog = ref(false)
+const designRestored = ref(false)
+const draggedId = ref<number>()
+const dropHint = ref<{ id: number; side: 'before' | 'after' }>()
+let designLoaded = false
+let restoreTimer: ReturnType<typeof setTimeout> | undefined
+let dragAnimation: number | undefined
+let pointerY: number | undefined
+const isDefaultDesign = computed(() => {
+  const layer = layers.value[0]
+  const defaults = newCoverTextLayer(0)
+  return (
+    !includeIntro.value &&
+    layers.value.length === 1 &&
+    layer &&
+    (Object.keys(defaults) as (keyof CoverTextLayer)[]).every((key) => layer[key] === defaults[key])
+  )
+})
 const canExport = computed(() =>
   Boolean(
     output.value &&
@@ -422,6 +512,7 @@ const positions = computed(() =>
 )
 
 async function addLayer(scroll = true) {
+  if (saving.value || layers.value.length >= MAX_COVER_LAYERS) return
   const id = ++layerId
   layers.value.push({ ...newCoverTextLayer(layers.value.length), id })
   expanded.value[id] = true
@@ -433,6 +524,126 @@ async function addLayer(scroll = true) {
     list.scrollTop += block.getBoundingClientRect().top - list.getBoundingClientRect().top
     block.querySelector<HTMLInputElement>('input')?.focus({ preventScroll: true })
   }
+}
+
+function replaceDesign(design: CoverTextLayer[], withIntro: boolean) {
+  const next = design.map((layer) => ({ ...layer, id: ++layerId }))
+  expanded.value = next[0] ? { [next[0].id]: true } : {}
+  layers.value = next
+  includeIntro.value = withIntro
+}
+
+function clearRestoredTip() {
+  clearTimeout(restoreTimer)
+  designRestored.value = false
+}
+
+function restoreDesignOnce() {
+  if (designLoaded) return
+  designLoaded = true
+  const design = readCoverDesign()
+  if (!design) return
+  replaceDesign(design.layers, design.includeIntro)
+  designRestored.value = true
+  restoreTimer = setTimeout(clearRestoredTip, 3000)
+}
+
+function resetDesign() {
+  resetDialog.value = false
+  if (saving.value) return
+  clearLayerDrag()
+  clearRestoredTip()
+  replaceDesign([newCoverTextLayer(0)], false)
+  if (layerList.value) layerList.value.scrollTop = 0
+}
+
+function clearLayerDrag() {
+  if (dragAnimation !== undefined) cancelAnimationFrame(dragAnimation)
+  dragAnimation = undefined
+  pointerY = undefined
+  draggedId.value = undefined
+  dropHint.value = undefined
+}
+
+function startLayerDrag(event: DragEvent, id: number) {
+  if (saving.value || layers.value.length < 2 || !event.dataTransfer) {
+    event.preventDefault()
+    return
+  }
+  clearLayerDrag()
+  draggedId.value = id
+  event.dataTransfer.effectAllowed = 'move'
+  event.dataTransfer.setData('text/plain', String(id))
+  const layer = (event.currentTarget as HTMLElement).closest<HTMLElement>('[data-layer]')
+  if (layer) {
+    const rect = layer.getBoundingClientRect()
+    event.dataTransfer.setDragImage(layer, event.clientX - rect.left, event.clientY - rect.top)
+  }
+}
+
+function findDropHint(y: number) {
+  const rows = layerList.value?.querySelectorAll<HTMLElement>('[data-layer]')
+  if (!rows?.length) return undefined
+  for (const row of rows) {
+    const bounds = row.getBoundingClientRect()
+    if (y < bounds.top + bounds.height / 2) {
+      return { id: Number(row.dataset.layer), side: 'before' as const }
+    }
+    if (y <= bounds.bottom) return { id: Number(row.dataset.layer), side: 'after' as const }
+  }
+  return { id: Number(rows[rows.length - 1].dataset.layer), side: 'after' as const }
+}
+
+function scrollDuringLayerDrag() {
+  dragAnimation = undefined
+  const list = layerList.value
+  if (draggedId.value === undefined || pointerY === undefined || !list || saving.value) return
+  const { top, bottom } = list.getBoundingClientRect()
+  const edge = Math.min(36, (bottom - top) / 3)
+  const step = pointerY < top + edge ? -9 : pointerY > bottom - edge ? 9 : 0
+  if (step) list.scrollTop += step
+  dropHint.value = findDropHint(pointerY)
+  if (step && list.scrollHeight > list.clientHeight) {
+    dragAnimation = requestAnimationFrame(scrollDuringLayerDrag)
+  }
+}
+
+function trackLayerDrag(event: DragEvent) {
+  if (draggedId.value === undefined || saving.value) return
+  event.preventDefault()
+  if (event.dataTransfer) event.dataTransfer.dropEffect = 'move'
+  pointerY = event.clientY
+  dropHint.value = findDropHint(pointerY)
+  if (dragAnimation === undefined) dragAnimation = requestAnimationFrame(scrollDuringLayerDrag)
+}
+
+function leaveLayerList(event: DragEvent) {
+  const list = layerList.value
+  if (!list) return
+  if (event.relatedTarget instanceof Node && list.contains(event.relatedTarget)) return
+  if (dragAnimation !== undefined) cancelAnimationFrame(dragAnimation)
+  dragAnimation = undefined
+  pointerY = undefined
+  dropHint.value = undefined
+}
+
+function dropLayer(event: DragEvent) {
+  if (draggedId.value === undefined || saving.value) return
+  event.preventDefault()
+  const target = findDropHint(event.clientY)
+  if (target) layers.value = moveCoverLayer(layers.value, draggedId.value, target.id, target.side)
+  clearLayerDrag()
+}
+
+function moveLayerByKey(id: number, direction: -1 | 1) {
+  if (saving.value || draggedId.value !== undefined) return
+  const index = layers.value.findIndex((layer) => layer.id === id)
+  const target = layers.value[index + direction]
+  if (index < 0 || !target) return
+  layers.value = moveCoverLayer(layers.value, id, target.id, direction < 0 ? 'before' : 'after')
+  void nextTick(() => {
+    layerList.value?.querySelector<HTMLElement>(`[data-layer="${id}"] .layer-drag-handle`)?.focus()
+  })
 }
 
 function removeLayer(index: number) {
@@ -454,6 +665,10 @@ watch(
   () => props.source,
   (source) => {
     closeCoverAnalytics()
+    clearLayerDrag()
+    clearRestoredTip()
+    designLoaded = false
+    resetDialog.value = false
     revision++
     clearTimeout(composeTimer)
     revokePreview()
@@ -481,6 +696,8 @@ watch(
 )
 
 onBeforeUnmount(() => {
+  clearLayerDrag()
+  clearRestoredTip()
   closeCoverAnalytics()
   revision++
   clearTimeout(composeTimer)
@@ -513,6 +730,7 @@ function capture() {
   try {
     const still = picker.value?.capture()
     if (!still) throw new Error('Frame not ready')
+    restoreDesignOnce()
     revokePreview()
     frame.value = still
     stage.value = 'text'
@@ -586,6 +804,11 @@ async function save() {
   const canvas = output.value
   const previousFeedback = feedback.value
   const exportWithIntro = includeIntro.value
+  const exportedDesign = {
+    includeIntro: exportWithIntro,
+    layers: layers.value.map((layer) => ({ ...layer })),
+  }
+  clearLayerDrag()
   const report = coverAnalytics?.startExport(
     exportWithIntro,
     layers.value.some(({ text }) => Boolean(text.trim())),
@@ -614,6 +837,7 @@ async function save() {
         ),
       }
     } else if (result.status === 'saved') {
+      rememberCoverDesign(result, exportedDesign)
       if (result.introFailed) report?.('partial', 'intro_failed')
       else report?.('success')
       exported.value ||= !result.introFailed
@@ -747,6 +971,52 @@ async function save() {
 }
 .layer-heading {
   padding: 2px 4px;
+}
+.layer-header-actions {
+  display: flex;
+  justify-content: flex-end;
+  flex-wrap: wrap;
+}
+.design-restored {
+  font-size: 12px;
+  color: rgba(var(--v-theme-on-surface), 0.65);
+}
+.layer {
+  position: relative;
+}
+.layer-dragging {
+  opacity: 0.55;
+}
+.layer-drop-before::before,
+.layer-drop-after::after {
+  content: '';
+  position: absolute;
+  inset-inline: 0;
+  height: 2px;
+  background: rgb(var(--v-theme-primary));
+  pointer-events: none;
+}
+.layer-drop-before::before {
+  top: -3px;
+}
+.layer-drop-after::after {
+  bottom: -3px;
+}
+.layer-drag-handle {
+  flex: 0 0 24px;
+  height: 32px;
+  color: rgba(var(--v-theme-on-surface), 0.6);
+  cursor: grab;
+}
+.layer-drag-handle:hover {
+  color: rgb(var(--v-theme-on-surface));
+}
+.layer-drag-handle:active {
+  cursor: grabbing;
+}
+.layer-drag-handle:disabled {
+  opacity: 0.5;
+  cursor: default;
 }
 .layer-toggle {
   min-width: 0;
