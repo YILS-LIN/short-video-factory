@@ -8,6 +8,39 @@ import type { LlmConfig, RequestUrlIssue } from './types'
 const normalizeUrl = (url: unknown) =>
   typeof url === 'string' ? url.trim().replace(/\/+$/, '') : ''
 
+export const OPENROUTER_APP_HEADERS = {
+  'HTTP-Referer': 'https://short-video-factory.yils.blog/',
+  'X-OpenRouter-Title': 'AI Short Video Factory',
+} as const
+
+export function isOpenRouterApiUrl(apiUrl: string | null | undefined): boolean {
+  const baseUrl = normalizeUrl(apiUrl)
+  if (!baseUrl) return false
+  try {
+    return new URL(baseUrl).href === 'https://openrouter.ai/api/v1'
+  } catch {
+    return false
+  }
+}
+
+export function buildGenerationRequestHeaders(
+  config: Pick<LlmConfig, 'apiUrl' | 'customHeaders'>,
+): Record<string, string> {
+  const headers = Object.fromEntries(
+    config.customHeaders.map(({ name, value }) => [name.trim(), value]),
+  )
+  if (!isOpenRouterApiUrl(config.apiUrl)) return headers
+
+  const customHeaderNames = new Set(Object.keys(headers).map((name) => name.toLowerCase()))
+  if (!customHeaderNames.has('http-referer')) {
+    headers['HTTP-Referer'] = OPENROUTER_APP_HEADERS['HTTP-Referer']
+  }
+  if (!customHeaderNames.has('x-title') && !customHeaderNames.has('x-openrouter-title')) {
+    headers['X-OpenRouter-Title'] = OPENROUTER_APP_HEADERS['X-OpenRouter-Title']
+  }
+  return headers
+}
+
 const knownEndpointPaths = ['/chat/completions', '/responses', '/messages']
 
 const getEndpointPath = (config: LlmConfig) => {
@@ -52,9 +85,7 @@ export function getRequestUrlHint(config: LlmConfig): string {
 
 export function createLanguageModel(config: LlmConfig): LanguageModel {
   const baseURL = normalizeUrl(config.apiUrl)
-  const headers = Object.fromEntries(
-    config.customHeaders.map(({ name, value }) => [name.trim(), value]),
-  )
+  const headers = buildGenerationRequestHeaders(config)
 
   switch (config.protocol) {
     case 'openai-compatible':
