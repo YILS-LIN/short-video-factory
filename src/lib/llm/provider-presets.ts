@@ -309,12 +309,6 @@ export function getProviderGroups() {
   }
 }
 
-export function analyticsProviderId(id: string): string {
-  return id === 'custom' || shengsuan.id === id || commonProviders.some(preset => preset.id === id)
-    ? id
-    : 'remote_other'
-}
-
 export function applyModelChanges(
   models: readonly string[],
   changes: readonly ModelChange[] = [],

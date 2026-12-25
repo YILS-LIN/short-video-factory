@@ -2,7 +2,12 @@ const { app, BrowserWindow, ipcMain } = require('electron')
 const { createServer } = require('node:http')
 const { createConnection } = require('node:net')
 const path = require('node:path')
-const { registerLlmProxyIpc, setProxySettings } = require('./llm-proxy.cjs')
+const assert = require('node:assert/strict')
+const { mkdir, writeFile } = require('node:fs/promises')
+const {
+  captureAnalyticsBatches, flushAnalytics, registerAnalyticsIpc, registerAnalyticsWindow,
+  registerLlmProxyIpc, setProxySettings, startAnalytics,
+} = require('./llm-proxy.cjs')
 
 const appDirectory = __dirname
 const sockets = new Set()
@@ -257,8 +262,65 @@ ipcMain.on('llm-harness-result', (event, result) => {
   finish(Boolean(result?.ok), JSON.stringify(result?.details ?? result?.error ?? 'No details'))
 })
 
-app.whenReady().then(() => {
+async function verifyAnalyticsIpc() {
+  const capture = captureAnalyticsBatches()
+  process.env.APP_ROOT = appDirectory
+  const rendererDirectory = path.join(appDirectory, 'dist')
+  const page = path.join(rendererDirectory, 'index.html')
+  await mkdir(rendererDirectory)
+  await writeFile(page, '<!doctype html><title>Analytics test</title><body></body>')
+  const options = {
+    show: false,
+    webPreferences: {
+      preload: path.join(appDirectory, 'preload.cjs'),
+      nodeIntegrationInSubFrames: true,
+      contextIsolation: true,
+      sandbox: false,
+    },
+  }
+  const main = new BrowserWindow(options)
+  const extra = new BrowserWindow(options)
+  try {
+    registerAnalyticsWindow(main.webContents.id)
+    registerAnalyticsIpc()
+    await startAnalytics()
+    await Promise.all([main.loadFile(page), extra.loadFile(page)])
+    await main.webContents.executeJavaScript(`new Promise(resolve => {
+      const frame = document.createElement('iframe');
+      frame.onload = () => resolve(true);
+      frame.src = 'index.html?child';
+      document.body.append(frame);
+    })`)
+
+    const send = `Promise.all([
+      llmElectronHarness.trackProviderPicker(),
+      llmElectronHarness.setAnalyticsContext(),
+      llmElectronHarness.markAnalyticsActive(),
+    ])`
+    await main.webContents.mainFrame.frames[0].executeJavaScript(send)
+    await extra.webContents.executeJavaScript(send)
+    await flushAnalytics()
+    assert.deepEqual(capture.events.map(({ payload }) => payload.name).sort(), [
+      'app_started', 'installation_first_seen',
+    ])
+
+    capture.events.length = 0
+    await main.webContents.executeJavaScript(send)
+    await flushAnalytics()
+    assert.deepEqual(capture.events.map(({ payload }) => payload.name).sort(), [
+      'app_active', 'app_ready', 'provider_picker_opened',
+    ])
+    console.log('Analytics IPC accepted the file-based main frame and rejected other senders.')
+  } finally {
+    capture.restore()
+    main.destroy()
+    extra.destroy()
+  }
+}
+
+app.whenReady().then(async () => {
   timeoutId = setTimeout(() => finish(false, 'Timed out waiting for renderer results'), 45000)
+  await verifyAnalyticsIpc()
   server.listen(0, '127.0.0.1', async () => {
     const address = server.address()
     if (!address || typeof address === 'string') {
@@ -290,8 +352,8 @@ app.whenReady().then(() => {
       query: { baseUrl: `http://127.0.0.1:${address.port}/v1` },
     })
   })
-})
+}).catch((error) => finish(false, error.stack))
 
 app.on('window-all-closed', () => {
-  if (!finished) finish(false, 'Renderer window closed before reporting results')
+  if (windowInstance && !finished) finish(false, 'Renderer window closed before reporting results')
 })

@@ -30,7 +30,7 @@ const STAT_API_URL = 'https://stat.yils.blog/api/batch'
 const WEBSITE_ID = 'a15a52e1-e2ad-4cc7-a6f1-c0979e8dd9c7'
 const APP_HOSTNAME = 'short-video-factory.app'
 const APP_URL = '/desktop'
-const ANALYTICS_SCHEMA_VERSION = 2
+const ANALYTICS_SCHEMA_VERSION = 3
 const MAX_QUEUE_SIZE = 200
 const MAX_BATCH_SIZE = 10
 const BATCH_DELAY_MS = 3000
@@ -71,14 +71,20 @@ const pending: QueuedEvent[] = []
 let state: AnalyticsState | null = null
 let statePath: string | null = null
 let initialization: Promise<void> | null = null
-let flushPromise: Promise<void> | null = null
+let flushPromise: Promise<number> | null = null
 let flushTimer: NodeJS.Timeout | null = null
+let retryAfter = 0
 let cacheToken: string | undefined
 let uiTitle = ''
 let uiLocale = ''
 let readyReported = false
 let registeredWindowId: number | null = null
 let lastActivityCreditAt = 0
+let catalogProviderIds = new Set<string>()
+
+export function setAnalyticsProviderIds(ids: string[]) {
+  catalogProviderIds = new Set(ids)
+}
 
 const buildInfo = (() => {
   try {
@@ -216,20 +222,23 @@ function createEvent(
 }
 
 function scheduleFlush(delay = BATCH_DELAY_MS) {
-  if (pending.length === 0 || !getWebsiteId()) return
+  if (flushPromise || pending.length === 0 || !getWebsiteId()) return
   if (flushTimer && delay > 0) return
   if (flushTimer) clearTimeout(flushTimer)
   flushTimer = setTimeout(() => {
     flushTimer = null
     void flushAnalytics()
-  }, delay)
+  }, Math.max(delay, retryAfter - Date.now()))
 }
 
 function enqueue(eventName: AnalyticsEventName, data: Record<string, unknown> = {}) {
   const entry = createEvent(eventName, data)
   if (!entry) return
 
-  if (!makeQueueRoom(eventName)) return
+  if (!makeQueueRoom(eventName)) {
+    logDevWarning('queue full; dropped event', eventName)
+    return
+  }
 
   pending.push(entry)
   if (pending.length >= MAX_BATCH_SIZE) scheduleFlush(0)
@@ -362,7 +371,7 @@ function markActivityFromEvent(eventName: AnalyticsEventName) {
     return
   }
 
-  markActiveDate()
+  if (markActiveDate()) enqueue('app_active')
 }
 
 function processGenerationMilestones(
@@ -429,7 +438,7 @@ export async function trackAnalyticsEvent(params: AnalyticsTrackParams): Promise
   await ensureInitialized()
   if (!params || !isAnalyticsEventName(params.event)) return
 
-  const cleanData = sanitizeAnalyticsData(params.event, params.data)
+  const cleanData = sanitizeAnalyticsData(params.event, params.data, catalogProviderIds)
   if (!processGenerationMilestones(params.event, cleanData)) return
   markActivityFromEvent(params.event)
   enqueue(params.event, cleanData)
@@ -443,9 +452,9 @@ function markFirstSeenDelivered(entries: QueuedEvent[]) {
   }
 }
 
-async function sendBatch(entries: QueuedEvent[], timeoutMs: number): Promise<void> {
+async function sendBatch(entries: QueuedEvent[], timeoutMs: number): Promise<number> {
   const website = getWebsiteId()
-  if (!website || entries.length === 0) return
+  if (!website || entries.length === 0) return 0
 
   try {
     const response = await axios.post(
@@ -466,7 +475,7 @@ async function sendBatch(entries: QueuedEvent[], timeoutMs: number): Promise<voi
     const errors = Number(response.data?.errors) || 0
     if (errors === 0) {
       markFirstSeenDelivered(entries)
-      return
+      return 0
     }
 
     const failedIndices = new Set<number>()
@@ -480,20 +489,21 @@ async function sendBatch(entries: QueuedEvent[], timeoutMs: number): Promise<voi
       logDevWarning(
         'batch response reported errors without item indexes; not retrying to avoid duplicates',
       )
-      return
+      return 0
     }
 
     const failedEntries = entries.filter((_entry, index) => failedIndices.has(index))
     const successfulEntries = entries.filter((_entry, index) => !failedIndices.has(index))
     markFirstSeenDelivered(successfulEntries)
-    retryEntries(failedEntries)
+    return retryEntries(failedEntries)
   } catch (error) {
     const status = axios.isAxiosError(error) ? error.response?.status : undefined
     if (status === undefined || status === 408 || status === 429 || status >= 500) {
       logDevWarning('batch request failed', status ?? 'network')
-      retryEntries(entries)
+      return retryEntries(entries)
     } else {
       logDevWarning('batch request rejected', status)
+      return 0
     }
   }
 }
@@ -506,8 +516,10 @@ function retryEntries(entries: QueuedEvent[]) {
     if (!makeQueueRoom(entry.eventName)) continue
     pending.push(entry)
   }
-  if (retryable.length)
-    scheduleFlush(1000 * 2 ** Math.min(...retryable.map(({ retries }) => retries)))
+  if (retryable.length < entries.length) logDevWarning('batch retry limit reached')
+  return retryable.length
+    ? 1000 * 2 ** Math.min(...retryable.map(({ retries }) => retries))
+    : 0
 }
 
 export function getPendingAnalyticsCount(): number {
@@ -515,21 +527,31 @@ export function getPendingAnalyticsCount(): number {
 }
 
 export async function flushAnalytics(timeoutMs = 5000): Promise<void> {
+  if (flushPromise) {
+    await flushPromise
+    return
+  }
   if (flushTimer) {
     clearTimeout(flushTimer)
     flushTimer = null
   }
-  if (flushPromise) return flushPromise
-
-  flushPromise = (async () => {
-    const entries = pending.splice(0, MAX_BATCH_SIZE)
-    await sendBatch(entries, timeoutMs)
-    if (pending.length) scheduleFlush(0)
-  })()
-
+  flushPromise = sendBatch(pending.splice(0, MAX_BATCH_SIZE), timeoutMs)
+  let delay = 0
   try {
-    await flushPromise
+    delay = await flushPromise
   } finally {
     flushPromise = null
+    retryAfter = delay > 0 ? Date.now() + delay : 0
+    scheduleFlush(delay)
+  }
+}
+
+export async function flushAnalyticsBeforeQuit(budgetMs: number): Promise<void> {
+  const deadline = Date.now() + budgetMs
+  if (flushPromise) await flushPromise
+  let now = Date.now()
+  while (pending.length && now < deadline && now >= retryAfter) {
+    await flushAnalytics(deadline - now)
+    now = Date.now()
   }
 }

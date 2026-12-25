@@ -22,6 +22,32 @@ function event(installationId, name, localDateTime, data = {}, extra = {}) {
   }
 }
 
+test('reports provider exposure, independent actions and post-exposure conversion by installation', () => {
+  const { first, second } = installations
+  const provider = { provider_id: 'shengsuanyun' }
+  const success = { ...provider, outcome: 'success', operation_id: '42d22a62-637c-4695-8d8c-867a99ab8005' }
+  const input = [
+    event(first, 'provider_picker_opened', '2026-01-01T08:00:00'),
+    event(first, 'provider_impression', '2026-01-01T08:01:00', provider),
+    event(first, 'provider_impression', '2026-01-01T08:02:00', provider),
+    event(first, 'text_generation_finished', '2026-01-01T08:04:00', success),
+    event(first, 'text_generation_finished', '2026-01-01T08:04:00', success),
+    event(second, 'text_generation_finished', '2026-01-01T08:05:00', success),
+  ]
+  assert.deepEqual(aggregateEvents(input).summary.providerUsage, {
+    pickerOpened: { events: 1, installations: 1 },
+    providers: [{
+      providerId: 'shengsuanyun',
+      stages: {
+        impressions: { events: 2, installations: 1 },
+        'generations.success': {
+          events: 2, installations: 2, installationsAfterImpression: 1, rateAfterImpression: 1,
+        },
+      },
+    }],
+  })
+})
+
 const rows = [
   event(installations.first, 'installation_first_seen', '2026-01-01T08:00:00'),
   event(installations.first, 'app_active', '2026-01-01T08:01:00'),

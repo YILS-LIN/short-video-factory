@@ -7,6 +7,18 @@ import {
 } from '../../electron/lib/analytics/state'
 
 describe('analytics event schema', () => {
+  it('accepts a remote provider ID only when allowlisted and drops private configuration', () => {
+    const data = { provider_id: 'new-partner', provider_group: 'partners', api_key: 'secret' }
+    expect(sanitizeAnalyticsData('provider_impression', data, new Set(['new-partner']))).toEqual({
+      provider_id: 'new-partner',
+      provider_group: 'partners',
+    })
+    expect(sanitizeAnalyticsData('provider_impression', data, new Set())).toEqual({
+      provider_id: 'remote_other',
+      provider_group: 'partners',
+    })
+  })
+
   it('allows only known event names', () => {
     expect(isAnalyticsEventName('video_generation_succeeded')).toBe(true)
     expect(isAnalyticsEventName('raw-prompt')).toBe(false)

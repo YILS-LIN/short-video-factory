@@ -108,6 +108,9 @@ const eventKeys: Record<AnalyticsEventName, readonly string[]> = {
   ],
   text_generation_finished: [
     'operation_id',
+    'provider_id',
+    'provider_group',
+    'generation_source',
     'outcome',
     'duration_ms',
     'provider_category',
@@ -146,10 +149,16 @@ const eventKeys: Record<AnalyticsEventName, readonly string[]> = {
     'stop_reason',
   ],
   provider_picker_opened: [],
-  provider_selected: ['provider_id'],
-  provider_link_clicked: ['provider_id', 'link_type'],
+  provider_impression: ['provider_id', 'provider_group'],
+  provider_selected: ['provider_id', 'provider_group'],
+  provider_link_clicked: ['provider_id', 'provider_group', 'link_type'],
+  provider_link_opened: ['provider_id', 'provider_group', 'link_type'],
+  provider_config_saved: ['provider_id', 'provider_group', 'config_action'],
   provider_test_finished: [
     'operation_id',
+    'provider_id',
+    'provider_group',
+    'provider_entry',
     'outcome',
     'protocol',
     'provider_category',
@@ -227,6 +236,10 @@ const allowedValues: Record<string, readonly string[]> = {
     'nvidia', 'ollama', 'lmstudio', 'custom', 'remote_other',
   ],
   link_type: ['registration', 'api_key', 'model_docs'],
+  provider_group: ['partners', 'common', 'custom'],
+  provider_entry: ['editor', 'profiles'],
+  config_action: ['create', 'update'],
+  generation_source: ['standalone', 'pipeline'],
   protocol: ['openai-compatible', 'openai-responses', 'anthropic-messages'],
   text_length_bucket: ['<100', '100–499', '500–999', '1000–1999', '≥2000'],
   stop_reason: ['completed', 'user_cancelled', 'generation_failed', 'unknown'],
@@ -279,6 +292,7 @@ const freeStringKeys = new Set(['operation_id', 'batch_id', 'cover_session_id'])
 export function sanitizeAnalyticsData(
   event: AnalyticsEventName,
   input?: Record<string, unknown>,
+  catalogProviderIds?: ReadonlySet<string>,
 ): Record<string, AnalyticsScalar> {
   if (!input || typeof input !== 'object' || Array.isArray(input)) return {}
   const allowed = new Set(eventKeys[event])
@@ -312,6 +326,11 @@ export function sanitizeAnalyticsData(
     const enumValues = allowedValues[key]
     if (enumValues?.includes(value)) {
       output[key] = value
+      continue
+    }
+
+    if (key === 'provider_id' && catalogProviderIds) {
+      output[key] = catalogProviderIds.has(value) ? value : 'remote_other'
       continue
     }
 

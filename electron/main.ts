@@ -9,7 +9,7 @@ import i18next from 'i18next'
 import { changeAppLanguage, getAppLanguagePreference, initI18n } from './i18n'
 import { i18nLanguages } from './i18n/common-options'
 import useCookieAllowCrossSite from './lib/cookie-allow-cross-site'
-import { flushAnalytics, registerAnalyticsWindow, startAnalytics } from './lib/analytics/service'
+import { flushAnalyticsBeforeQuit, registerAnalyticsWindow, startAnalytics } from './lib/analytics/service'
 import { initLogger, writeMainLog } from './logger'
 import { initUpdateChecker } from './updater'
 import { getMainWindowSize } from './lib/window-size'
@@ -261,5 +261,5 @@ app.on('before-quit', (event) => {
   event.preventDefault()
   analyticsQuitStarted = true
   const exitAfterTimeout = new Promise<void>((resolve) => setTimeout(resolve, 900))
-  void Promise.race([flushAnalytics(850), exitAfterTimeout]).finally(() => app.quit())
+  void Promise.race([flushAnalyticsBeforeQuit(850), exitAfterTimeout]).finally(() => app.quit())
 })

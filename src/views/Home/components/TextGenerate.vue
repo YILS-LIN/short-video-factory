@@ -189,6 +189,7 @@
                           v-model:query="providerQuery"
                           v-model:scroll-top="providerScrollTop"
                           :groups="providerGroups"
+                          @impression="trackPartnerImpression"
                           @select="selectProvider"
                         />
                         <template v-else-if="providerPage === 'editor'">
@@ -751,7 +752,6 @@ import { generateDiverseCopywriting, type GenerationPhase } from '@/lib/llm/gene
 import { builtinSystemPrompt } from '@/lib/llm/prompts'
 import {
   applyModelChanges,
-  analyticsProviderId,
   applyProviderPreset,
   getProviderGroups,
   matchesProvider,
@@ -867,6 +867,24 @@ const availableProviders = computed(() => [
   ...providerGroups.value.partners,
   ...providerGroups.value.common,
 ])
+const providerAnalytics = (id: string) => ({
+  provider_id: id,
+  provider_group: providerGroups.value.partners.some((provider) => provider.id === id)
+    ? 'partners'
+    : id === 'custom' ? 'custom' : 'common',
+})
+const configuredProviderAnalytics = (value: LlmConfig, preset?: ProviderPreset) => {
+  if (preset && matchesProvider(value, preset)) return providerAnalytics(preset.id)
+  const matches = availableProviders.value.filter((provider) => matchesProvider(value, provider))
+  return providerAnalytics(matches.length === 1 ? matches[0].id : 'custom')
+}
+const seenPartnerCards = new Set<string>()
+const trackPartnerImpression = (id: string) => {
+  const data = providerAnalytics(id)
+  if (data.provider_group !== 'partners' || seenPartnerCards.has(id)) return
+  seenPartnerCards.add(id)
+  trackAnalytics('provider_impression', data)
+}
 const selectedProfile = computed(() =>
   appStore.providerProfiles.find(({ id }) => id === selectedProfileId.value),
 )
@@ -1061,6 +1079,7 @@ const moveProviderWithKeyboard = async (id: string, offset: -1 | 1) => {
   handle?.focus()
 }
 const openProviderPicker = () => {
+  seenPartnerCards.clear()
   trackAnalytics('provider_picker_opened')
   providerGroups.value = nextProviderGroups
   loadProviderGroups(true)
@@ -1071,7 +1090,8 @@ const openProviderPicker = () => {
 const selectProvider = (id: string) => {
   const preset = availableProviders.value.find((provider) => provider.id === id)
   if (!preset && id !== 'custom') return
-  trackAnalytics('provider_selected', { provider_id: analyticsProviderId(id) })
+  trackPartnerImpression(id)
+  trackAnalytics('provider_selected', providerAnalytics(id))
   pinnedProvider.value = preset
   editingProviderId.value = null
   config.value = applyProviderPreset(defaultLlmConfig(), preset)
@@ -1102,10 +1122,11 @@ const backToProviderPicker = () => {
 }
 const openProviderLink = (url: string, linkType: ProviderLinkType) => {
   const provider = selectedProvider.value
-  if (provider) {
-    trackAnalytics('provider_link_clicked', { provider_id: analyticsProviderId(provider.id), link_type: linkType })
-  }
-  void window.electron.openExternal({ url }).catch((error) => {
+  const data = provider && { ...providerAnalytics(provider.id), link_type: linkType }
+  if (data) trackAnalytics('provider_link_clicked', data)
+  void window.electron.openExternal({ url }).then(() => {
+    if (data) trackAnalytics('provider_link_opened', data)
+  }).catch((error) => {
     console.error('Failed to open external link:', error)
     toast.error(t('features.llm.config.providerLinkFailed'))
   })
@@ -1236,6 +1257,7 @@ const handleGenerate = async (options?: {
   const controller = new AbortController()
   abortController.value = controller
   const requestConfig = structuredClone(toRaw(appStore.llmConfig))
+  const providerData = configuredProviderAnalytics(requestConfig)
   const startedAt = performance.now()
   let outcome: 'success' | 'failed' | 'cancelled' = 'failed'
   let failureCode = 'unknown'
@@ -1322,26 +1344,25 @@ const handleGenerate = async (options?: {
         usageComplete:
           requestCount > 0 && usageCount === requestCount && inputTokensKnown && outputTokensKnown,
       }
+      const data: Record<string, string | number | boolean> = {
+        ...providerData,
+        generation_source: options?.source ?? 'standalone',
+        operation_id: operationId,
+        outcome,
+        duration_ms: Math.max(0, Math.floor(performance.now() - startedAt)),
+        provider_category: getProviderCategory(requestConfig.protocol),
+        protocol: requestConfig.protocol,
+        llm_call_count: requestCount,
+        llm_usage_complete: requestCount > 0 && usageCount === requestCount && inputTokensKnown && outputTokensKnown,
+        text_length_bucket: getTextLengthBucket(outputText.value.length),
+      }
+      // Pipeline usage is already included in the video terminal event's resource totals.
       if (options?.source !== 'pipeline') {
-        const data: Record<string, string | number | boolean> = {
-          operation_id: operationId,
-          outcome,
-          duration_ms: Math.max(0, Math.floor(performance.now() - startedAt)),
-          provider_category: getProviderCategory(requestConfig.protocol),
-          protocol: requestConfig.protocol,
-          llm_call_count: requestCount,
-          llm_usage_complete:
-            requestCount > 0 &&
-            usageCount === requestCount &&
-            inputTokensKnown &&
-            outputTokensKnown,
-          text_length_bucket: getTextLengthBucket(outputText.value.length),
-        }
         if (inputTokensKnown && usageCount > 0) data.input_tokens = inputTokens
         if (outputTokensKnown && usageCount > 0) data.output_tokens = outputTokens
-        if (outcome === 'failed') data.error_code = failureCode
-        trackAnalytics('text_generation_finished', data)
       }
+      if (outcome === 'failed') data.error_code = failureCode
+      trackAnalytics('text_generation_finished', data)
       abortController.value = null
       generationPhase.value = null
     }
@@ -1457,6 +1478,10 @@ const handleSaveConfig = () => {
       config: normalizeLlmConfig(config.value),
       models: draftModels.value,
     })
+    trackAnalytics('provider_config_saved', {
+      ...configuredProviderAnalytics(config.value, selectedProvider.value),
+      config_action: previous ? 'update' : 'create',
+    })
     selectedProfileId.value = id
     returnToProviders()
     return
@@ -1494,6 +1519,7 @@ const handleTestConnection = async (profile?: ProviderProfile) => {
   const controller = new AbortController()
   const isCurrent = () => connectionTests.get(id) === controller
   const requestConfig = structuredClone(toRaw(normalizeLlmConfig(profile?.config ?? config.value)))
+  const providerData = configuredProviderAnalytics(requestConfig, profile ? undefined : selectedProvider.value)
   const testStartedAt = performance.now()
   let providerTestOutcome: 'success' | 'failed' | 'cancelled' | undefined
   let providerTestErrorCode: string | undefined
@@ -1551,6 +1577,8 @@ const handleTestConnection = async (profile?: ProviderProfile) => {
       // Duration is intentionally not reported for a cancelled or superseded test.
       if (providerTestOutcome) {
         trackAnalytics('provider_test_finished', {
+          ...providerData,
+          provider_entry: profile ? 'profiles' : 'editor',
           operation_id: providerTestOperationId,
           outcome: providerTestOutcome,
           protocol: requestConfig.protocol,

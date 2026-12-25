@@ -31,6 +31,7 @@
           <button
             v-for="item in group.items"
             :key="item.id"
+            v-partner-impression="group.id === 'partners' ? item.id : undefined"
             type="button"
             class="provider-option"
             @click="emit('select', item.id)"
@@ -58,7 +59,7 @@
 </template>
 
 <script setup lang="ts">
-import { computed, onMounted, ref, watch } from 'vue'
+import { computed, onMounted, ref, watch, type ObjectDirective } from 'vue'
 import { useTranslation } from 'i18next-vue'
 import type { ProviderPreset } from '@/lib/llm/provider-presets'
 import ProviderIcon from './ProviderIcon.vue'
@@ -66,12 +67,49 @@ import ProviderIcon from './ProviderIcon.vue'
 const props = defineProps<{
   groups: { partners: readonly ProviderPreset[]; common: readonly ProviderPreset[] }
 }>()
-const emit = defineEmits<{ select: [id: string] }>()
+const emit = defineEmits<{ select: [id: string]; impression: [id: string] }>()
 const { i18next, t } = useTranslation()
 const query = defineModel<string>('query', { required: true })
 const scrollTop = defineModel<number>('scrollTop', { required: true })
 const searchInput = ref<HTMLInputElement>()
 const results = ref<HTMLElement>()
+const stopObserving = new WeakMap<HTMLElement, () => void>()
+const vPartnerImpression: ObjectDirective<HTMLElement, string | undefined> = {
+  mounted(card, { value: id }) {
+    if (!id || typeof IntersectionObserver === 'undefined') return
+    let timer: number | undefined
+    const cancel = () => {
+      window.clearTimeout(timer)
+      timer = undefined
+    }
+    const observer = new IntersectionObserver((entries) => {
+      const entry = entries[entries.length - 1]
+      if (entry.isIntersecting && entry.intersectionRatio >= 0.5 && !document.hidden) {
+        timer ??= window.setTimeout(() => {
+          if (!document.hidden) emit('impression', id)
+          stopObserving.get(card)?.()
+        }, 1000)
+      } else cancel()
+    }, { threshold: 0.5 })
+    const onVisibilityChange = () => {
+      cancel()
+      observer.takeRecords()
+      observer.unobserve(card)
+      if (!document.hidden) observer.observe(card)
+    }
+    stopObserving.set(card, () => {
+      cancel()
+      observer.disconnect()
+      document.removeEventListener('visibilitychange', onVisibilityChange)
+      stopObserving.delete(card)
+    })
+    observer.observe(card)
+    document.addEventListener('visibilitychange', onVisibilityChange)
+  },
+  beforeUnmount(card) {
+    stopObserving.get(card)?.()
+  },
+}
 const updateScrollTop = () => {
   if (results.value) scrollTop.value = results.value.scrollTop
 }

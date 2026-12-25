@@ -537,6 +537,48 @@ describe('TextGenerate configuration and request lifecycle', () => {
     }
   })
 
+  it('requires a partner card to stay visible and deduplicates the impression on selection', async () => {
+    let notify: IntersectionObserverCallback | undefined
+    class ObserverFixture {
+      constructor(callback: IntersectionObserverCallback) { notify = callback }
+      observe() {}
+      unobserve() {}
+      disconnect() {}
+      takeRecords() { return [] }
+    }
+    vi.stubGlobal('IntersectionObserver', ObserverFixture)
+    const analyticsTrack = vi.fn().mockResolvedValue(undefined)
+    vi.stubGlobal('electron', { analyticsTrack })
+    const { wrapper, findDialogButton, openProviderPicker } = createHost(validConfig())
+    try {
+      findDialogButton('common.buttons.config')!.click()
+      await flushPromises()
+      const panel = await openProviderPicker()
+      const partner = panel.querySelector<HTMLButtonElement>('.provider-group--partners button')!
+      vi.useFakeTimers()
+      const show = (intersectionRatio: number) => notify!(
+        [{ isIntersecting: true, intersectionRatio } as IntersectionObserverEntry],
+        {} as IntersectionObserver,
+      )
+      const impressions = () => analyticsTrack.mock.calls.filter(([payload]) => payload.event === 'provider_impression')
+      show(0.6)
+      vi.advanceTimersByTime(900)
+      show(0.4)
+      vi.advanceTimersByTime(500)
+      expect(impressions()).toHaveLength(0)
+      show(0.5)
+      vi.advanceTimersByTime(1000)
+      expect(impressions()).toHaveLength(1)
+      partner.click()
+      expect(impressions()).toHaveLength(1)
+    } finally {
+      vi.useRealTimers()
+      wrapper.unmount()
+      vi.unstubAllGlobals()
+      document.body.innerHTML = ''
+    }
+  })
+
   it('lists the partner first by default and uses only the new key for testing and generation', async () => {
     const original = validConfig()
     original.customHeaders = [{ name: 'X-Provider-Token', value: 'old-secret' }]
@@ -569,9 +611,11 @@ describe('TextGenerate configuration and request lifecycle', () => {
       findDialogButton('common.buttons.config')!.click()
       await flushPromises()
       await choosePartner()
+      const partnerAnalytics = { provider_id: 'shengsuanyun', provider_group: 'partners' }
       expect(analyticsTrack.mock.calls).toEqual([
         [{ event: 'provider_picker_opened' }],
-        [{ event: 'provider_selected', data: { provider_id: 'shengsuanyun' } }],
+        [{ event: 'provider_impression', data: partnerAnalytics }],
+        [{ event: 'provider_selected', data: partnerAnalytics }],
       ])
       analyticsTrack.mockClear()
       const registerButton = findDialogButton('features.llm.config.registerProvider')!
@@ -587,11 +631,14 @@ describe('TextGenerate configuration and request lifecycle', () => {
       findDialogButton('features.llm.config.addModel')!.click()
       await flushPromises()
       findDialogButton('features.llm.config.providerModels')!.click()
-      expect(analyticsTrack.mock.calls).toEqual(
-        ['registration', 'api_key', 'model_docs'].map((link_type) => [
-          { event: 'provider_link_clicked', data: { provider_id: 'shengsuanyun', link_type } },
-        ]),
-      )
+      await flushPromises()
+      for (const event of ['provider_link_clicked', 'provider_link_opened']) {
+        expect(analyticsTrack.mock.calls.filter(([payload]) => payload.event === event)).toEqual(
+          ['registration', 'api_key', 'model_docs'].map((link_type) => [
+            { event, data: { ...partnerAnalytics, link_type } },
+          ]),
+        )
+      }
       expect(openExternal).toHaveBeenNthCalledWith(1, {
         url: 'https://www.shengsuanyun.com/?from=short-video-factory',
       })
@@ -643,6 +690,18 @@ describe('TextGenerate configuration and request lifecycle', () => {
         2,
         expect.objectContaining({ llmConfig: expect.objectContaining(partnerConfig) }),
       )
+      expect(analyticsTrack.mock.calls.flat()).toEqual(expect.arrayContaining([
+        expect.objectContaining({
+          event: 'provider_test_finished',
+          data: expect.objectContaining({ ...partnerAnalytics, outcome: 'success', provider_entry: 'editor' }),
+        }),
+        { event: 'provider_config_saved', data: { ...partnerAnalytics, config_action: 'create' } },
+        expect.objectContaining({
+          event: 'text_generation_finished',
+          data: expect.objectContaining({ ...partnerAnalytics, outcome: 'success', generation_source: 'standalone' }),
+        }),
+      ]))
+      expect(JSON.stringify(analyticsTrack.mock.calls)).not.toContain('new-test-secret')
     } finally {
       wrapper.unmount()
       vi.unstubAllGlobals()
