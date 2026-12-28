@@ -44,6 +44,13 @@ export class SegmentPlanError extends Error {
 
 const formatTimestamp = (ms: number) => (ms / 1000).toFixed(3)
 
+export function durationToMs(seconds: number): number {
+  // 1.001 * 1000 falls just below 1001. Snap only if the whole ms round-trips exactly.
+  const ms = seconds * 1000
+  const nearest = Math.round(ms)
+  return nearest / 1000 === seconds ? nearest : ms
+}
+
 function randomRange(
   durationMs: number,
   remainingMs: number,
@@ -94,7 +101,7 @@ export async function planVideoSegments(options: {
 }): Promise<Pick<RenderVideoParams, 'videoFiles' | 'timeRanges'>> {
   const { assets, settings, readDuration, signal, onUnreadable } = options
   signal?.throwIfAborted()
-  const targetMs = Math.ceil(options.duration * 1000)
+  const targetMs = Math.ceil(durationToMs(options.duration))
   if (!Number.isSafeInteger(targetMs) || targetMs <= 0)
     throw new SegmentPlanError('audioDurationInvalid')
   if (!assets.length) throw new SegmentPlanError('noVideoAssets')
@@ -123,7 +130,7 @@ export async function planVideoSegments(options: {
     pending.pop()
     let durationMs: number
     try {
-      durationMs = Math.floor((await readDuration(asset.path, signal)) * 1000)
+      durationMs = Math.floor(durationToMs(await readDuration(asset.path, signal)))
       if (!Number.isSafeInteger(durationMs) || durationMs <= 0) throw new Error('视频时长无效')
     } catch (error) {
       signal?.throwIfAborted()
