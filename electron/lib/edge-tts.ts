@@ -951,8 +951,9 @@ export class EdgeTTS {
         data.subarray(startIndex + needle.length).toString('utf-8'),
       )?.Metadata
 
-      if (metaData[0]?.Type === 'WordBoundary') {
-        wordBoundaryList.push(metaData[0].Data)
+      if (!Array.isArray(metaData)) return
+      for (const entry of metaData) {
+        if (entry?.Type === 'WordBoundary') wordBoundaryList.push(entry.Data)
       }
     }
   }
