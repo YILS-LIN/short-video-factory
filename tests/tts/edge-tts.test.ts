@@ -73,6 +73,33 @@ describe('EdgeTTS chunked synthesis', () => {
     mocks.instances.length = 0
   })
 
+  it('keeps all word boundaries in a mixed metadata message', async () => {
+    const operation = new EdgeTTS().synthesize('Hello world', 'en-US-JennyNeural')
+    await vi.waitFor(() => expect(mocks.instances).toHaveLength(1))
+    const socket = mocks.instances[0]
+    socket.emit('open')
+    const metadata = {
+      Metadata: [
+        { Type: 'WordBoundary', Data: { Offset: 0, Duration: 1000000, text: { Text: 'Hello' } } },
+        { Type: 'SentenceBoundary', Data: {} },
+        {
+          Type: 'WordBoundary',
+          Data: { Offset: 1000000, Duration: 1000000, text: { Text: 'world' } },
+        },
+      ],
+    }
+    socket.emit('message', Buffer.from(`Path:audio.metadata\r\n\r\n${JSON.stringify(metadata)}`))
+    const audio = Buffer.alloc(600)
+    audio.set([0xff, 0xfb, 0x90, 0x64])
+    socket.emit('message', Buffer.concat([Buffer.from('Path:audio\r\n'), audio]))
+    socket.emit('message', Buffer.from('Path:turn.end\r\n\r\n'))
+    socket.emit('close', 1000, Buffer.alloc(0))
+
+    const result = await operation
+    expect(result.getCaptionSrtString()).toContain('Hello world')
+    expect(result.getWordList().map((word) => word.Offset)).toEqual([0, 1000000])
+  })
+
   it('sends bounded, escaped SSML in order and joins audio and word offsets', async () => {
     const edgeTts = new EdgeTTS()
     const text = '中'.repeat(1364) + '&<尾>'
