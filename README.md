@@ -103,13 +103,13 @@
 
 ## 💬 交流社区
 
-欢迎加入「短视频工厂」微信交流群，与开发者一起交流使用心得、分享创作经验、获取最新更新。
+欢迎加入「短视频工厂」微信交流群，与开发者和其他创作者交流使用心得、分享创作经验、获取最新动态。
 
-<div align="left">
-  <img src="images/wechat-community-group-2-qr.png" alt="短视频工厂微信交流 2 群二维码" width="320">
+微信扫描下方二维码，添加「厂长」为好友，由厂长邀请入群。
+
+<div align="center">
+  <img src="images/wechat-factory-manager-qr.png" alt="厂长（短视频工厂）微信二维码" width="300">
 </div>
-
-注：群二维码有效期有限，请以图片中标注的有效期为准。
 
 <p align="right">(<a href="#readme-top">返回顶部</a>)</p>
 
