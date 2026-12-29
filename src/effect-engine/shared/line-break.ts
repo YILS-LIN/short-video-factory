@@ -59,7 +59,8 @@ export function autoLineBreak(params: {
   const tokens = splitTokens(text)
   const maxWidth = Math.max(1, Math.floor(videoWidth * style.maxWidthRatio))
 
-  for (let fontSize = style.fontSize; fontSize >= style.minFontSize; fontSize -= 1) {
+  let fontSize = style.fontSize
+  while (true) {
     const lines: string[][] = [[]]
     for (const token of tokens) {
       const line = lines.at(-1)!
@@ -67,21 +68,21 @@ export function autoLineBreak(params: {
       if (!line.length || measure(candidate, fontSize) <= maxWidth) line.push(token)
       else lines.push([token])
     }
-    if (lines.length <= style.maxLines) {
+
+    const rendered = lines.map((line) => ({ text: joinTokens(line) }))
+    if (
+      rendered.length <= style.maxLines &&
+      rendered.every((line) => measure(line.text, fontSize) <= maxWidth)
+    ) {
+      return { fontSize, lines: rendered }
+    }
+    if (fontSize <= style.minFontSize) {
+      // 达到最小字号时只合并末尾的行，避免短词回填前面的行而改变语序。
+      const tail = lines.splice(style.maxLines - 1).flat()
+      if (tail.length) lines.push(tail)
       return { fontSize, lines: lines.map((line) => ({ text: joinTokens(line) })) }
     }
-  }
-
-  const lines = Array.from({ length: style.maxLines }, () => [] as string[])
-  for (const token of tokens) {
-    const target =
-      lines.find((line) => measure(joinTokens([...line, token]), style.minFontSize) <= maxWidth) ??
-      lines.at(-1)!
-    target.push(token)
-  }
-  return {
-    fontSize: style.minFontSize,
-    lines: lines.map((line) => ({ text: joinTokens(line) })).filter((line) => line.text),
+    fontSize = Math.max(style.minFontSize, fontSize - 1)
   }
 }
 
