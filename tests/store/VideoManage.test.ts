@@ -176,6 +176,20 @@ describe('VideoManage asset filtering and segment selection', () => {
     }
   })
 
+  it('does not exceed the segment limit when exactly 100 short clips fit', async () => {
+    const asset = { name: 'scene.mp4', path: 'C:/video assets/scene.mp4' }
+    const metadata = installVideoMetadata({ 'file:///C:/video%20assets/scene.mp4': 1.001 })
+    const { wrapper, getVideoSegments } = createHost([asset])
+    try {
+      await flushPromises()
+      const segments = await getVideoSegments({ duration: 100.1 })
+      expect(segments.videoFiles).toHaveLength(100)
+    } finally {
+      wrapper.unmount()
+      metadata.createElement.mockRestore()
+    }
+  })
+
   it('reuses cached video metadata for subsequent segments', async () => {
     const asset = { name: 'scene.mp4', path: 'C:/video assets/scene.mp4' }
     const metadata = installVideoMetadata({ 'file:///C:/video%20assets/scene.mp4': 4 })

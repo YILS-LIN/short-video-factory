@@ -68,6 +68,7 @@ import ActionToastEmbed from '@/components/ActionToastEmbed.vue'
 import { formatErrorForCopy } from '@/lib/error-copy'
 import { trackAnalytics } from '@/lib/analytics'
 import {
+  durationToMs,
   planVideoSegments,
   resolveSegmentSettings,
   SegmentPlanError,
@@ -252,7 +253,7 @@ const getVideoSegments = async (options: {
     console.debug('素材片段生成完成', {
       mode: settings.mode,
       segmentCount: segments.videoFiles.length,
-      totalDurationSeconds: (Math.ceil(options.duration * 1000) / 1000).toFixed(3),
+      totalDurationSeconds: (Math.ceil(durationToMs(options.duration)) / 1000).toFixed(3),
     })
     return segments
   } catch (error) {

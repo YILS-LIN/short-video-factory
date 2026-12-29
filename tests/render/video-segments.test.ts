@@ -89,6 +89,19 @@ describe('video segment planning', () => {
     ])
   })
 
+  it.each([1.001, 2.007])('uses a single whole clip for an exact %s s match', async (duration) => {
+    const result = await plan('whole', duration, { a: duration })
+    expect(result.timeRanges).toEqual([['0.000', duration.toFixed(3)]])
+  })
+
+  it('rounds fractional milliseconds down for sources and up for the target', async () => {
+    const result = await plan('whole', 1.0015, { a: 1.0015 })
+    expect(result.timeRanges).toEqual([
+      ['0.000', '1.001'],
+      ['0.000', '0.001'],
+    ])
+  })
+
   it('repeats whole files from the beginning when total footage is insufficient', async () => {
     const result = await plan('whole', 11.125, { a: 4, b: 5 })
     expect(result).toEqual({
